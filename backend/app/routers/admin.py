@@ -16,8 +16,10 @@ from app.schemas import (
     TeamCreated,
     TeamSummary,
     TeamUpdate,
+    EventOut,
 )
 from app.services import standings
+from app.services import timers
 from app.security import hash_passcode
 
 router = APIRouter(
@@ -77,6 +79,9 @@ def create_team(
         [member.strip() for member in body.members if member.strip()],
         pin_hash=hash_passcode(pin),
     )
+    if event.starts_at is not None:
+        team.started_at = event.starts_at
+        repo.save_team(team)
     summary = standings.summary_for(team, [], event, utcnow())
     return TeamCreated(**summary.model_dump(), pin=pin)
 
@@ -113,6 +118,9 @@ def reset_team(
 
     team = _reset_team(repo, team)
     event = _active_event(repo)
+    if event.starts_at is not None:
+        team.started_at = event.starts_at
+        repo.save_team(team)
     return standings.summary_for(team, [], event, utcnow())
 
 
@@ -133,7 +141,64 @@ def reset_event(repo: Repository = Depends(get_repository)) -> OkResponse:
     event = _active_event(repo)
     for team in repo.list_teams(event.id):
         _reset_team(repo, team)
+    event.starts_at = None
+    event.paused_at = None
+    event.paused_seconds = 0
+    repo.save_event(event)
     return OkResponse()
+
+
+def _event_out(event: Event) -> EventOut:
+    return EventOut(
+        name=event.name,
+        slug=event.slug,
+        total_seconds=event.total_seconds,
+        room_seconds=event.room_seconds,
+        starts_at=event.starts_at,
+        paused_at=event.paused_at,
+        deadline=timers.event_deadline(event),
+    )
+
+
+@router.post("/event/start", response_model=EventOut)
+def start_event(repo: Repository = Depends(get_repository)) -> EventOut:
+    event = _active_event(repo)
+    now = utcnow()
+
+    if event.starts_at is None:
+        event.starts_at = now
+    elif event.paused_at is not None:
+        pause_duration = now - event.paused_at
+        event.paused_seconds += max(0, pause_duration.total_seconds())
+        for team in repo.list_teams(event.id):
+            for progress in repo.list_progress(team.id):
+                if progress.opened_at and progress.solved_at is None and not progress.timed_out:
+                    progress.opened_at += pause_duration
+                    repo.save_progress(progress)
+        event.paused_at = None
+
+    for team in repo.list_teams(event.id):
+        if team.started_at is None and team.status == "racing":
+            team.started_at = event.starts_at
+            repo.save_team(team)
+
+    repo.save_event(event)
+    return _event_out(event)
+
+
+@router.post("/event/pause", response_model=EventOut)
+def pause_event(repo: Repository = Depends(get_repository)) -> EventOut:
+    event = _active_event(repo)
+    now = utcnow()
+    if event.starts_at is None:
+        raise ApiError("not_started", "The event has not started yet.", status=409)
+    if event.paused_at is None:
+        deadline = timers.event_deadline(event)
+        if deadline is not None and now >= deadline:
+            raise ApiError("event_over", "The event has already ended.", status=409)
+        event.paused_at = now
+        repo.save_event(event)
+    return _event_out(event)
 
 
 @router.get("/submissions", response_model=list[SubmissionOut])

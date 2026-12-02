@@ -18,6 +18,9 @@ class Event:
     total_seconds: int = 90 * 60
     room_seconds: int = 15 * 60
     is_active: bool = True
+    starts_at: datetime | None = None
+    paused_at: datetime | None = None
+    paused_seconds: float = 0
     join_code_hash: str | None = None
     organizer_failed_logins: int = 0
     organizer_locked_until: datetime | None = None

@@ -2,19 +2,28 @@
 
 from datetime import datetime, timedelta
 
-from app.models import Event, Progress, Team
+from app.clock import utcnow
+from app.models import Event, Progress
 
 
-def event_deadline(team: Team, event: Event) -> datetime | None:
-    if team.started_at is None:
+def event_deadline(event: Event, now: datetime | None = None) -> datetime | None:
+    if event.starts_at is None:
         return None
-    return team.started_at + timedelta(seconds=event.total_seconds)
+    paused_seconds = event.paused_seconds
+    if event.paused_at is not None:
+        paused_seconds += max(0, ((now or utcnow()) - event.paused_at).total_seconds())
+    return event.starts_at + timedelta(seconds=event.total_seconds + paused_seconds)
 
 
-def room_deadline(progress: Progress | None, event: Event) -> datetime | None:
+def room_deadline(
+    progress: Progress | None, event: Event, now: datetime | None = None
+) -> datetime | None:
     if progress is None or progress.opened_at is None:
         return None
-    return progress.opened_at + timedelta(seconds=event.room_seconds)
+    deadline = progress.opened_at + timedelta(seconds=event.room_seconds)
+    if event.paused_at and progress.opened_at < event.paused_at:
+        deadline += max(timedelta(0), (now or utcnow()) - event.paused_at)
+    return deadline
 
 
 def room_status(progress: Progress | None, event: Event, now: datetime) -> str:
@@ -25,8 +34,9 @@ def room_status(progress: Progress | None, event: Event, now: datetime) -> str:
         return "solved"
     if progress.timed_out:
         return "closed"
-    deadline = room_deadline(progress, event)
-    if deadline is not None and now >= deadline:
+    deadline = room_deadline(progress, event, now)
+    room_now = min(now, event.paused_at) if event.paused_at else now
+    if deadline is not None and room_now >= deadline:
         return "closed"
     return "open"
 

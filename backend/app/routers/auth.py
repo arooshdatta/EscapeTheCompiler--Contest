@@ -141,8 +141,8 @@ def login(body: LoginRequest, repo: Repository = Depends(get_repository)) -> Aut
 
     team.failed_logins = 0
     team.locked_until = None
-    if team.started_at is None:
-        team.started_at = now
+    if team.started_at is None and event.starts_at is not None:
+        team.started_at = event.starts_at
     repo.save_team(team)
 
     token = create_token(team.id, "team", event.id)

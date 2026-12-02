@@ -101,7 +101,7 @@ export const api = {
       body: { passcode },
     }),
 
-  rooms: () => request<RoomPublic[]>("/api/rooms"),
+  rooms: (token: string) => request<RoomPublic[]>("/api/rooms", { token }),
 
   state: (token: string) => request<GameState>("/api/game/state", { token }),
 

@@ -19,9 +19,9 @@ export interface RoomPublic {
   number: number;
   title: string;
   topic: string;
-  prompt: string;
-  starter_code: string;
-  starter_codes: Partial<Record<SupportedLanguage, string>>;
+  prompt: string | null;
+  starter_code: string | null;
+  starter_codes: Partial<Record<SupportedLanguage, string>> | null;
 }
 
 export interface RoomState extends RoomPublic {
@@ -47,6 +47,8 @@ export interface GameEvent {
   slug: string;
   total_seconds: number;
   room_seconds: number;
+  starts_at: string | null;
+  paused_at: string | null;
   deadline: string | null;
 }
 

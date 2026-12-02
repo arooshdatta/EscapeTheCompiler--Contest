@@ -13,6 +13,7 @@ os.environ["FINAL_WORD"] = "NEXUS"
 import pytest
 from fastapi.testclient import TestClient
 
+from app.clock import utcnow
 from app.deps import get_repository
 from app.main import app
 from app.memory_repository import MemoryRepository
@@ -25,7 +26,9 @@ PASSCODE_HASH = hash_passcode(PASSCODE)
 @pytest.fixture
 def repo() -> MemoryRepository:
     repository = MemoryRepository()
-    repository.create_event("test", "Test event", PASSCODE_HASH, 90 * 60, 15 * 60)
+    event = repository.create_event("test", "Test event", PASSCODE_HASH, 90 * 60, 15 * 60)
+    event.starts_at = utcnow()
+    repository.save_event(event)
     return repository
 
 

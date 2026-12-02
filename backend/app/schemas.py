@@ -91,9 +91,9 @@ class RoomPublic(BaseModel):
     number: int
     title: str
     topic: str
-    prompt: str
-    starter_code: str
-    starter_codes: dict[str, str] = Field(default_factory=dict)
+    prompt: str | None
+    starter_code: str | None
+    starter_codes: dict[str, str] | None = Field(default_factory=dict)
 
 
 class RoomState(RoomPublic):
@@ -119,6 +119,8 @@ class EventOut(BaseModel):
     slug: str
     total_seconds: int
     room_seconds: int
+    starts_at: datetime | None
+    paused_at: datetime | None
     deadline: datetime | None
 
 

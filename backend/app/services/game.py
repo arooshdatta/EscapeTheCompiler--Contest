@@ -48,15 +48,20 @@ def _refresh(
     rows = repo.list_progress(team.id)
 
     for progress in rows:
-        if progress.opened_at and progress.solved_at is None and not progress.timed_out:
+        if (
+            event.paused_at is None
+            and progress.opened_at
+            and progress.solved_at is None
+            and not progress.timed_out
+        ):
             deadline = progress.opened_at + timedelta(seconds=event.room_seconds)
             if now >= deadline:
                 progress.timed_out = True
                 repo.save_progress(progress)
 
-    if team.status == "racing" and team.started_at:
-        deadline = team.started_at + timedelta(seconds=event.total_seconds)
-        if now >= deadline:
+    if event.paused_at is None and team.status == "racing" and event.starts_at:
+        deadline = timers.event_deadline(event)
+        if deadline is not None and now >= deadline:
             team.status = "expired"
             team.finished_at = deadline
             repo.save_team(team)
@@ -74,10 +79,14 @@ def _prepare(
 
 
 def _ensure_racing(team: Team, event: Event, now: datetime) -> None:
+    if event.starts_at is None:
+        raise ApiError("not_started", "The event has not started yet.", status=403)
+    if event.paused_at is not None:
+        raise ApiError("event_paused", "The event is currently paused.", status=403)
     if team.escaped:
         raise ApiError("already_escaped", "Your team has already escaped.", status=409)
 
-    deadline = timers.event_deadline(team, event)
+    deadline = timers.event_deadline(event)
     if team.status == "expired" or (deadline is not None and now >= deadline):
         raise ApiError(
             "event_over",
@@ -117,9 +126,9 @@ def _room_state(
         number=room.number,
         title=room.title,
         topic=room.topic,
-        prompt=room.prompt,
-        starter_code=room.starter_code,
-        starter_codes=room.starter_codes,
+        prompt=room.prompt if status != "unopened" else None,
+        starter_code=room.starter_code if status != "unopened" else None,
+        starter_codes=room.starter_codes if status != "unopened" else None,
         status=status,
         opened_at=progress.opened_at if progress else None,
         solved_at=progress.solved_at if progress else None,
@@ -145,7 +154,9 @@ def build_state(
             slug=event.slug,
             total_seconds=event.total_seconds,
             room_seconds=event.room_seconds,
-            deadline=timers.event_deadline(team, event),
+            starts_at=event.starts_at,
+            paused_at=event.paused_at,
+            deadline=timers.event_deadline(event),
         ),
         rooms=rooms,
         score=ScoreOut(

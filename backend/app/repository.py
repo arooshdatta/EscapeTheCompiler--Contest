@@ -29,6 +29,9 @@ def _event_from_row(row: dict) -> Event:
         total_seconds=row["total_seconds"],
         room_seconds=row["room_seconds"],
         is_active=row["is_active"],
+        starts_at=from_iso(row.get("starts_at")),
+        paused_at=from_iso(row.get("paused_at")),
+        paused_seconds=row.get("paused_seconds") or 0,
         join_code_hash=row.get("join_code_hash"),
         organizer_failed_logins=row.get("organizer_failed_logins") or 0,
         organizer_locked_until=from_iso(row.get("organizer_locked_until")),
@@ -193,6 +196,9 @@ class SupabaseRepository:
             {
                 "organizer_failed_logins": event.organizer_failed_logins,
                 "organizer_locked_until": to_iso(event.organizer_locked_until),
+                "starts_at": to_iso(event.starts_at),
+                "paused_at": to_iso(event.paused_at),
+                "paused_seconds": event.paused_seconds,
             }
         ).eq("id", event.id).execute()
 

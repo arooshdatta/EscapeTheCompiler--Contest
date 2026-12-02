@@ -211,11 +211,59 @@ def test_state_requires_a_token(client):
     assert client.get("/api/game/state").status_code == 401
 
 
+def test_rooms_require_team_token_and_hide_unopened_content(client, auth):
+    assert client.get("/api/rooms").status_code == 401
+    headers = auth()
+    response = client.get("/api/rooms", headers=headers)
+    assert response.status_code == 200
+    assert all(room["prompt"] is None for room in response.json())
+    assert all(room["starter_codes"] is None for room in response.json())
+
+
+def test_room_open_and_run_are_blocked_before_event_start(client, auth, repo):
+    event = repo.get_active_event()
+    event.starts_at = None
+    repo.save_event(event)
+    headers = auth()
+
+    opened = client.post("/api/game/rooms/stack/open", headers=headers)
+    run = client.post(
+        "/api/game/rooms/stack/run",
+        json={"code": SOLUTIONS["stack"]},
+        headers=headers,
+    )
+    assert opened.status_code == run.status_code == 403
+    assert opened.json()["code"] == run.json()["code"] == "not_started"
+
+
+def test_organizer_can_start_pause_and_resume_event(client, repo, organizer_auth):
+    event = repo.get_active_event()
+    event.starts_at = None
+    repo.save_event(event)
+
+    headers = organizer_auth
+    started = client.post("/api/admin/event/start", headers=headers)
+    assert started.status_code == 200, started.text
+    starts_at = started.json()["starts_at"]
+    assert starts_at is not None
+
+    paused = client.post("/api/admin/event/pause", headers=headers)
+    assert paused.status_code == 200, paused.text
+    assert paused.json()["paused_at"] is not None
+
+    resumed = client.post("/api/admin/event/start", headers=headers)
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["starts_at"] == starts_at
+    assert resumed.json()["paused_at"] is None
+
+
 def test_full_run_solves_every_room_and_escapes(client, auth):
     headers = auth()
 
     state = client.get("/api/game/state", headers=headers).json()
     assert [room["status"] for room in state["rooms"]] == ["unopened"] * 5
+    assert all(room["prompt"] is None for room in state["rooms"])
+    assert all(room["starter_codes"] is None for room in state["rooms"])
     assert state["can_escape"] is False
 
     for room_id, solution in SOLUTIONS.items():

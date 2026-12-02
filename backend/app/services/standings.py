@@ -30,7 +30,10 @@ def summary_for(
     score = scoring.score_for(progress_rows, team.escaped, event.room_seconds)
 
     # A racing team's "elapsed" is simply how long it has been playing.
-    elapsed = seconds_between(team.started_at, team.finished_at or now)
+    elapsed_now = min(now, event.paused_at) if event.paused_at else now
+    elapsed = seconds_between(team.started_at, team.finished_at or elapsed_now)
+    if elapsed is not None:
+        elapsed = max(0, elapsed - int(event.paused_seconds))
 
     stamps = [team.started_at]
     for progress in progress_rows:
