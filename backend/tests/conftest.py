@@ -5,6 +5,7 @@ PASSCODE = "EVENT-ACCESS"
 TEAM_PIN = "123456"
 os.environ["JWT_SECRET"] = "test-secret-at-least-thirty-two-bytes-long"
 os.environ["REPOSITORY"] = "memory"
+os.environ["RUNNER_MODE"] = "local"
 os.environ["ORGANIZER_PASSCODE"] = ORGANIZER_PASSCODE
 os.environ["FINAL_CODE"] = "7281"
 os.environ["FINAL_WORD"] = "NEXUS"

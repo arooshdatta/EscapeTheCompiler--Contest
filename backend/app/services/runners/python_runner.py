@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.content.rooms import Room
 from app.services.runners.safe_env import build_safe_env
+from app.services.runners.process import run_user_process
 from app.services.js_runner import (
     MAX_CODE_LENGTH,
     PROCESS_TIMEOUT_SECONDS,
@@ -101,15 +102,12 @@ def run_python_tests(
 
     try:
         with tempfile.TemporaryDirectory() as tmpdir:
-            process = subprocess.run(
+            process = run_user_process(
                 [python_binary, "-B", "-c", PYTHON_HARNESS],
                 input=json.dumps(payload),
-                capture_output=True,
-                text=True,
                 timeout=PROCESS_TIMEOUT_SECONDS,
                 env=build_safe_env(),
                 cwd=tmpdir,
-                check=False,
             )
     except FileNotFoundError:
         return _fatal(room, "The Python runner is not available right now.")

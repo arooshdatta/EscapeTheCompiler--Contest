@@ -23,9 +23,10 @@ from pathlib import Path
 
 from app.content.rooms import Room, TestCase
 from app.services.runners.safe_env import build_safe_env
+from app.services.runners.process import run_user_process
 
 HARNESS_PATH = Path(__file__).with_name("js_harness.js")
-PROCESS_TIMEOUT_SECONDS = 10
+PROCESS_TIMEOUT_SECONDS = 5
 MAX_CODE_LENGTH = 20_000
 MAX_DISPLAY_LENGTH = 160
 
@@ -50,49 +51,6 @@ class RunResult:
         return self.fatal is None and self.total > 0 and self.passed == self.total
 
 
-def _run_js_cloud(code: str, room: Room) -> RunResult:
-    """Cloud fallback runner when node is not installed on the server."""
-    import httpx
-
-    harness_code = f"""
-{code}
-
-const results = [];
-const tests = {json.dumps([test.args for test in room.tests])};
-
-for (const args of tests) {{
-    try {{
-        const res = {room.entrypoint}(...args);
-        results.push({{ ok: true, value: JSON.stringify(res) }});
-    }} catch (err) {{
-        results.push({{ ok: false, error: String(err && err.message ? err.message : err) }});
-    }}
-}}
-
-console.log(JSON.stringify({{ results }}));
-"""
-    try:
-        payload = {"source_code": harness_code, "language_id": 97}  # Node.js
-        res = httpx.post("https://ce.judge0.com/submissions?wait=true", json=payload, timeout=12.0)
-        if res.status_code == 200:
-            data = res.json()
-            compile_output = data.get("compile_output") or data.get("stderr")
-            status_id = data.get("status", {}).get("id")
-            if status_id == 5:
-                return _fatal(room, "Your code took too long and was stopped.")
-            if compile_output and status_id not in (3, None):
-                return _fatal(room, "JavaScript evaluation error:\n" + compile_output.strip().splitlines()[-1])
-
-            stdout = data.get("stdout") or ""
-            if stdout.strip():
-                answer = json.loads(stdout.strip().splitlines()[-1])
-                return _compare(room, answer.get("results", []))
-    except Exception:
-        pass
-
-    return _fatal(room, "The JavaScript runner is not available right now.")
-
-
 def run_tests(code: str, room: Room, node_binary: str = "node") -> RunResult:
     if len(code) > MAX_CODE_LENGTH:
         return _fatal(room, "Your code is too long.")
@@ -105,7 +63,7 @@ def run_tests(code: str, room: Room, node_binary: str = "node") -> RunResult:
 
     try:
         with tempfile.TemporaryDirectory() as tmpdir:
-            process = subprocess.run(
+            process = run_user_process(
                 [
                     node_binary,
                     "--no-warnings",
@@ -114,18 +72,21 @@ def run_tests(code: str, room: Room, node_binary: str = "node") -> RunResult:
                     str(HARNESS_PATH),
                 ],
                 input=json.dumps(payload),
-                capture_output=True,
-                text=True,
+                # Leave enough time for Node startup and the harness's own
+                # per-call timeout to serialize its failing test result.
                 timeout=PROCESS_TIMEOUT_SECONDS,
                 env=build_safe_env(),
                 cwd=tmpdir,
-                check=False,
             )
     except FileNotFoundError:
-        # Node not installed on host -> cloud fallback
-        return _run_js_cloud(code, room)
+        return _fatal(room, "The JavaScript runner is not available right now.")
     except subprocess.TimeoutExpired:
-        return _fatal(room, "Your code took too long and was stopped.")
+        message = "Your code took too long and was stopped (timeout)."
+        cases = [
+            CaseResult(index=index, passed=False, error=message)
+            for index, _ in enumerate(room.tests)
+        ]
+        return RunResult(tests=cases, passed=0, total=len(room.tests), fatal=message)
 
     if process.returncode != 0 and not process.stdout.strip():
         return _fatal(room, "The code runner crashed. Check for a syntax error.")

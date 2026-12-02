@@ -29,13 +29,13 @@ def open_room(
 
 
 @router.post("/rooms/{room_id}/run", response_model=RunOut)
-def run_room(
+async def run_room(
     room_id: str,
     body: RunRequest,
     team: Team = Depends(get_current_team),
     repo: Repository = Depends(get_repository),
 ) -> RunOut:
-    return game.run_code(repo, team, room_id, body.code, language=body.language)
+    return await game.run_code(repo, team, room_id, body.code, language=body.language)
 
 
 @router.post("/rooms/{room_id}/hint", response_model=HintOut)

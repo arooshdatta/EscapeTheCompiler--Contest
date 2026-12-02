@@ -49,9 +49,9 @@ class Settings(BaseSettings):
 
     node_binary: str = "node"
 
-    # Optional dedicated Judge0 instance or RapidAPI key (for cloud C++/Java execution on serverless)
-    judge0_url: str = "https://ce.judge0.com"
-    judge0_api_key: str = ""
+    # Remote self-hosted runner is the default. Local compiler execution must be opted into.
+    runner_url: str = ""
+    runner_mode: str = "remote"
 
     @property
     def cors_origin_list(self) -> list[str]:

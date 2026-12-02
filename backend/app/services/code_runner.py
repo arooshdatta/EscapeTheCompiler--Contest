@@ -52,7 +52,7 @@ def compare_results(room: Room, results: list[dict]) -> RunResult:
     return RunResult(tests=cases, passed=passed, total=len(room.tests))
 
 
-def run_tests(
+def run_local_tests(
     code: str,
     room: Room,
     language: str = "javascript",
@@ -77,3 +77,13 @@ def run_tests(
         return run_js_tests(code, room, node_binary=node_binary)
 
     return _fatal(room, f"Unsupported language '{language}'. Supported: JavaScript, Python, C++, Java.")
+
+
+def run_tests(
+    code: str,
+    room: Room,
+    language: str = "javascript",
+    node_binary: str = "node",
+) -> RunResult:
+    """Compatibility entry point for direct local runner tests."""
+    return run_local_tests(code, room, language, node_binary)

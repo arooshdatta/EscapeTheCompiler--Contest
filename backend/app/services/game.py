@@ -182,7 +182,7 @@ def open_room(repo: Repository, team: Team, room_id: str) -> GameState:
     return get_state(repo, team)
 
 
-def run_code(
+async def run_code(
     repo: Repository, team: Team, room_id: str, code: str, language: str = "javascript"
 ) -> RunOut:
     room = get_room(room_id)
@@ -207,9 +207,9 @@ def run_code(
 
     _enforce_rate_limit(repo, team, room.id, now)
 
-    result = code_runner.run_tests(
-        code, room, language=language, node_binary=get_settings().node_binary
-    )
+    from app.services.runner_client import execute
+
+    result = await execute(code, room, language, str(team.id))
 
     repo.add_submission(
         Submission(

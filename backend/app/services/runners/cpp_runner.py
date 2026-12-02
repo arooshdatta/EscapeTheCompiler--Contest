@@ -12,6 +12,7 @@ from pathlib import Path
 from app.content.rooms import Room, TestCase
 from app.services.code_runner import compare_results
 from app.services.runners.safe_env import build_safe_env
+from app.services.runners.process import run_user_process
 from app.services.js_runner import (
     MAX_CODE_LENGTH,
     RunResult,
@@ -19,7 +20,7 @@ from app.services.js_runner import (
 )
 
 COMPILE_TIMEOUT_SECONDS = 7
-EXEC_TIMEOUT_SECONDS = 3
+EXEC_TIMEOUT_SECONDS = 2
 
 
 def _cpp_arg_literal(arg) -> str:
@@ -95,72 +96,6 @@ def _generate_cpp_source(code: str, room: Room) -> str:
     return "\n".join(lines)
 
 
-def _run_cpp_cloud(source: str, room: Room) -> RunResult:
-    """Cloud fallback runner when g++ is not installed on the server (e.g. Vercel serverless)."""
-    import httpx
-    from app.config import get_settings
-
-    settings = get_settings()
-    judge0_base = (settings.judge0_url or "https://ce.judge0.com").rstrip("/")
-    headers = {}
-    if settings.judge0_api_key:
-        headers["X-RapidAPI-Key"] = settings.judge0_api_key
-        headers["X-RapidAPI-Host"] = judge0_base.replace("https://", "").replace("http://", "")
-
-    # Primary cloud runner: Judge0
-    try:
-        payload = {"source_code": source, "language_id": 105}  # C++ (GCC 14.1.0)
-        res = httpx.post(
-            f"{judge0_base}/submissions?wait=true",
-            json=payload,
-            headers=headers,
-            timeout=12.0,
-        )
-        if res.status_code == 200:
-            data = res.json()
-            compile_output = data.get("compile_output")
-            if compile_output:
-                lines = compile_output.strip().splitlines()[:10]
-                return _fatal(room, "Compilation error:\n" + "\n".join(lines))
-
-            status_id = data.get("status", {}).get("id")
-            if status_id == 5:
-                return _fatal(room, "Your code took too long and was stopped (timeout).")
-            if status_id not in (3, None):
-                err = data.get("stderr") or data.get("message") or "Runtime error"
-                return _fatal(room, f"Program error: {err[:200]}")
-
-            stdout = data.get("stdout") or ""
-            if not stdout.strip():
-                return _fatal(room, "Program produced no output.")
-            answer = json.loads(stdout.strip().splitlines()[-1])
-            return compare_results(room, answer.get("results", []))
-    except Exception:
-        pass
-
-    # Secondary cloud runner: Wandbox
-    try:
-        payload = {"code": source, "compiler": "gcc-head"}
-        res = httpx.post("https://wandbox.org/api/compile.json", json=payload, timeout=12.0)
-        if res.status_code == 200:
-            data = res.json()
-            comp_err = data.get("compiler_error")
-            if comp_err and data.get("status") != "0":
-                lines = comp_err.strip().splitlines()[:10]
-                return _fatal(room, "Compilation error:\n" + "\n".join(lines))
-            stdout = data.get("program_output") or ""
-            if stdout.strip():
-                answer = json.loads(stdout.strip().splitlines()[-1])
-                return compare_results(room, answer.get("results", []))
-    except Exception:
-        pass
-
-    return _fatal(
-        room,
-        "C++ compiler (g++) is not available on this server and cloud compiler could not be reached.",
-    )
-
-
 def run_cpp_tests(code: str, room: Room, compiler_binary: str = "g++") -> RunResult:
     if len(code) > MAX_CODE_LENGTH:
         return _fatal(room, "Your code is too long.")
@@ -185,8 +120,7 @@ def run_cpp_tests(code: str, room: Room, compiler_binary: str = "g++") -> RunRes
                 check=False,
             )
         except FileNotFoundError:
-            # If g++ is missing on the server (e.g. Vercel), fall back to cloud execution
-            return _run_cpp_cloud(source, room)
+            return _fatal(room, "The C++ compiler is not available in local runner mode.")
         except subprocess.TimeoutExpired:
             return _fatal(room, "Compilation took too long.")
 
@@ -199,14 +133,11 @@ def run_cpp_tests(code: str, room: Room, compiler_binary: str = "g++") -> RunRes
 
         # 2. Execute
         try:
-            run_proc = subprocess.run(
+            run_proc = run_user_process(
                 [str(exe_file)],
-                capture_output=True,
-                text=True,
                 timeout=EXEC_TIMEOUT_SECONDS,
                 env=build_safe_env(),
                 cwd=tmpdir,
-                check=False,
             )
         except subprocess.TimeoutExpired:
             return _fatal(room, "Your code took too long and was stopped (timeout).")

@@ -18,6 +18,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+# Local compiler execution is explicitly enabled for this container image.
+ENV RUNNER_MODE=local
+RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
+USER appuser
+
 EXPOSE 8000
 
 ENV PORT=8000
