@@ -6,15 +6,17 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardHint, CardTitle } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
-import { ApiError } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
 export function LoginPage() {
   const [mode, setMode] = useState<"register" | "login">("register");
   const [teamCode, setTeamCode] = useState("");
+  const [joinCode, setJoinCode] = useState("");
   const [teamName, setTeamName] = useState("");
   const [teamPin, setTeamPin] = useState("");
+  const [registeredTeamCode, setRegisteredTeamCode] = useState("");
   const [playerCount, setPlayerCount] = useState<number>(2);
   const [players, setPlayers] = useState<string[]>(["", ""]);
   const [submitting, setSubmitting] = useState(false);
@@ -53,12 +55,17 @@ export function LoginPage() {
 
     try {
       if (mode === "register") {
-        await signInTeam({
-          team_code: teamCode.trim().toUpperCase(),
+        const registration = await api.register({
+          join_code: joinCode.trim(),
           team_name: teamName.trim(),
           pin: teamPin.trim(),
           members: cleanMembers,
         });
+        setTeamCode(registration.team_code);
+        setRegisteredTeamCode(registration.team_code);
+        setMode("login");
+        toast.success("Team registered. Save your generated team code before signing in.");
+        return;
       } else {
         await signInTeam({
           team_code: teamCode.trim().toUpperCase(),
@@ -119,35 +126,44 @@ export function LoginPage() {
         </CardTitle>
         <CardHint>
           {mode === "register"
-            ? "Create your team, choose a 4-digit PIN, and enter up to 4 players."
+            ? "Enter the event join code, choose a 6-digit PIN, and register 1 to 4 players."
             : "Resume your game using your Team Code and PIN."}
         </CardHint>
+
+        {mode === "login" && registeredTeamCode && (
+          <p className="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
+            Team registered. Your generated code is{" "}
+            <strong className="font-mono">{registeredTeamCode}</strong>. Save it to sign in again.
+          </p>
+        )}
 
         <form className="mt-7 space-y-5" onSubmit={submit}>
           {mode === "register" ? (
             <>
               {/* Team Registration Fields */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Team code" htmlFor="team-code" hint="e.g. TEAM03">
+                <Field label="Event join code" htmlFor="join-code">
                   <Input
-                    id="team-code"
-                    value={teamCode}
-                    onChange={(event) => setTeamCode(event.target.value)}
-                    placeholder="TEAM03"
+                    id="join-code"
+                    value={joinCode}
+                    onChange={(event) => setJoinCode(event.target.value)}
+                    placeholder="Provided by the organizer"
                     autoComplete="off"
                     required
                   />
                 </Field>
 
-                <Field label="Team Secret PIN" htmlFor="team-pin" hint="e.g. 1234">
+                <Field label="Team PIN" htmlFor="team-pin" hint="6 digits">
                   <Input
                     id="team-pin"
                     type="password"
                     value={teamPin}
                     onChange={(event) => setTeamPin(event.target.value)}
-                    placeholder="Choose a 4-digit PIN"
+                    placeholder="Choose a 6-digit PIN"
                     autoComplete="new-password"
-                    maxLength={32}
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
                     required
                   />
                 </Field>
@@ -160,6 +176,8 @@ export function LoginPage() {
                   onChange={(event) => setTeamName(event.target.value)}
                   placeholder="Null Pointer Exception"
                   autoComplete="organization"
+                  minLength={2}
+                  maxLength={40}
                   required
                 />
               </Field>
@@ -218,7 +236,8 @@ export function LoginPage() {
                         onChange={(e) => handlePlayerNameChange(idx, e.target.value)}
                         className="text-xs font-mono"
                         autoComplete="off"
-                        required={idx === 0}
+                        maxLength={40}
+                        required
                       />
                     ))}
                   </div>
@@ -228,12 +247,13 @@ export function LoginPage() {
           ) : (
             /* Returning Team Sign In */
             <div className="space-y-4">
-              <Field label="Team code" htmlFor="login-code" hint="e.g. TEAM03">
+              <Field label="Team code" htmlFor="login-code" hint="Provided when registered">
                 <Input
                   id="login-code"
                   value={teamCode}
                   onChange={(event) => setTeamCode(event.target.value)}
-                  placeholder="TEAM03"
+                  placeholder="Enter your team code"
+                  maxLength={32}
                   autoComplete="off"
                   required
                 />
@@ -247,6 +267,9 @@ export function LoginPage() {
                   onChange={(event) => setTeamPin(event.target.value)}
                   placeholder="••••"
                   autoComplete="current-password"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
                   required
                 />
               </Field>

@@ -29,6 +29,9 @@ def _event_from_row(row: dict) -> Event:
         total_seconds=row["total_seconds"],
         room_seconds=row["room_seconds"],
         is_active=row["is_active"],
+        join_code_hash=row.get("join_code_hash"),
+        organizer_failed_logins=row.get("organizer_failed_logins") or 0,
+        organizer_locked_until=from_iso(row.get("organizer_locked_until")),
     )
 
 
@@ -46,6 +49,8 @@ def _team_from_row(row: dict) -> Team:
         status=row.get("status") or "racing",
         final_attempts=row.get("final_attempts") or 0,
         created_at=from_iso(row.get("created_at")),
+        failed_logins=row.get("failed_logins") or 0,
+        locked_until=from_iso(row.get("locked_until")),
     )
 
 
@@ -83,8 +88,16 @@ class Repository(Protocol):
     def get_event(self, event_id: str) -> Event | None: ...
 
     def create_event(
-        self, slug: str, name: str, passcode_hash: str, total_seconds: int, room_seconds: int
+        self,
+        slug: str,
+        name: str,
+        passcode_hash: str,
+        total_seconds: int,
+        room_seconds: int,
+        join_code_hash: str | None = None,
     ) -> Event: ...
+
+    def save_event(self, event: Event) -> None: ...
 
     def find_team(self, event_id: str, code: str) -> Team | None: ...
 
@@ -150,7 +163,13 @@ class SupabaseRepository:
         return _event_from_row(rows[0]) if rows else None
 
     def create_event(
-        self, slug: str, name: str, passcode_hash: str, total_seconds: int, room_seconds: int
+        self,
+        slug: str,
+        name: str,
+        passcode_hash: str,
+        total_seconds: int,
+        room_seconds: int,
+        join_code_hash: str | None = None,
     ) -> Event:
         row = (
             self.client.table("events")
@@ -161,12 +180,21 @@ class SupabaseRepository:
                     "passcode_hash": passcode_hash,
                     "total_seconds": total_seconds,
                     "room_seconds": room_seconds,
+                    "join_code_hash": join_code_hash or passcode_hash,
                 }
             )
             .execute()
             .data[0]
         )
         return _event_from_row(row)
+
+    def save_event(self, event: Event) -> None:
+        self.client.table("events").update(
+            {
+                "organizer_failed_logins": event.organizer_failed_logins,
+                "organizer_locked_until": to_iso(event.organizer_locked_until),
+            }
+        ).eq("id", event.id).execute()
 
     def find_team(self, event_id: str, code: str) -> Team | None:
         rows = (
@@ -219,6 +247,8 @@ class SupabaseRepository:
                 "escaped": team.escaped,
                 "status": team.status,
                 "final_attempts": team.final_attempts,
+                "failed_logins": team.failed_logins,
+                "locked_until": to_iso(team.locked_until),
             }
         ).eq("id", team.id).execute()
 
@@ -335,6 +365,10 @@ class SupabaseRepository:
             .data
         )
         return [_submission_from_row(row) for row in rows]
+
+
+class UniqueViolation(Exception):
+    """Raised when a repository insert collides with a uniqueness constraint."""
 
 
 # ── Factory ───────────────────────────────────────────────────────────────

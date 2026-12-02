@@ -156,8 +156,28 @@ export interface AuthResponse {
 
 export interface LoginInput {
   team_code: string;
-  team_name?: string;
+  pin: string;
+}
+
+export interface RegisterInput {
+  join_code: string;
+  team_name: string;
+  pin: string;
+  members: string[];
+}
+
+export interface RegistrationResponse {
+  team_code: string;
+  team: Team;
+}
+
+export interface AdminTeamCreateInput {
+  code: string;
+  name: string;
+  members: string[];
   pin?: string;
-  members?: string[];
-  passcode?: string;
+}
+
+export interface AdminTeamCreated extends TeamSummary {
+  pin: string;
 }

@@ -7,10 +7,6 @@ export function SiteFooter() {
         <div>
           <p>Escape the Compiler · a team-based DSA escape room</p>
           <div className="mt-1 flex items-center gap-3 text-[11px] font-mono">
-            <Link to="/legacy" className="hover:text-ink transition-colors">
-              Archive: v1 Legacy Game
-            </Link>
-            <span>·</span>
             <Link to="/admin" className="hover:text-ink transition-colors">
               Organizer Console
             </Link>

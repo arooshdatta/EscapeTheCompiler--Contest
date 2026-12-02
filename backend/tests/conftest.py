@@ -2,6 +2,7 @@ import os
 
 ORGANIZER_PASSCODE = "test-organizer-passcode"
 PASSCODE = "EVENT-ACCESS"
+TEAM_PIN = "123456"
 os.environ["JWT_SECRET"] = "test-secret-at-least-thirty-two-bytes-long"
 os.environ["REPOSITORY"] = "memory"
 os.environ["ORGANIZER_PASSCODE"] = ORGANIZER_PASSCODE
@@ -37,19 +38,27 @@ def client(repo):
 
 @pytest.fixture
 def auth(client):
-    def login(code: str = "TEAM01", name: str = "Null Pointer Exception", members=None):
-        response = client.post(
-            "/api/auth/login",
+    def login(name: str = "Null Pointer Exception", members=None):
+        registration = client.post(
+            "/api/auth/register",
             json={
-                "team_code": code,
+                "join_code": PASSCODE,
                 "team_name": name,
+                "pin": TEAM_PIN,
                 "members": members if members is not None else ["Aarav", "Meera"],
-                "passcode": PASSCODE,
             },
         )
+        assert registration.status_code == 200, registration.text
+        code = registration.json()["team_code"]
+        response = client.post(
+            "/api/auth/login",
+            json={"team_code": code, "pin": TEAM_PIN},
+        )
         assert response.status_code == 200, response.text
+        login.team_code = code
         return {"Authorization": f"Bearer {response.json()['token']}"}
 
+    login.team_code = None
     return login
 
 

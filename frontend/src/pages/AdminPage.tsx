@@ -88,21 +88,14 @@ export function AdminPage() {
         .map((m) => m.trim())
         .filter(Boolean);
 
-      await fetch("/api/admin/teams", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${organizerToken}`,
-        },
-        body: JSON.stringify({
-          code: newCode.trim().toUpperCase(),
-          name: newName.trim(),
-          members,
-        }),
+      const created = await api.adminCreateTeam(organizerToken, {
+        code: newCode.trim().toUpperCase(),
+        name: newName.trim(),
+        members,
       });
 
       await refetchTeams();
-      toast.success(`Team ${newCode.toUpperCase()} created.`);
+      toast.success(`Team ${created.code} created. One-time PIN: ${created.pin}`);
       setIsCreateOpen(false);
       setNewCode("");
       setNewName("");

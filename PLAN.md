@@ -10,7 +10,7 @@ Last updated: 2026-11-12
 | Today | Reality |
 |---|---|
 | `index.html` | 279 lines: markup, CSS, game logic, scoring, leaderboard, all in one file |
-| Passcode `REBOOT`, final code `9463` | Literal strings in the page source |
+| Final lock values | Read from backend environment settings; absent from client source |
 | Room tests | Run in the browser with `new Function(...)` |
 | Timers | Derived from the visitor's own `Date.now()` |
 | State and leaderboard | `localStorage`, so per-device and per-browser |
@@ -34,7 +34,7 @@ trusted parts to a server, and giving the whole thing a real interface.
    responsive layout, motion that means something.
 
 Nothing worth migrating: the old board lives in each visitor's `localStorage`, so the new board
-starts empty. The old page stays reachable at `/legacy` during the transition.
+starts empty.
 
 ---
 
@@ -59,7 +59,6 @@ starts empty. The old page stays reachable at `/legacy` during the transition.
 | `/teams` | Every team, progress pips, status, search | public |
 | `/teams/:teamId` | One team's per-room timeline | public |
 | `/admin` | Organizer console | organizer |
-| `/legacy` | The current single-file game, frozen | public |
 
 `/leaderboard` and `/teams` share one "Compete" section in the top nav with a tab switcher, so
 it reads as one destination but both views are deep-linkable.
@@ -211,8 +210,8 @@ Notes:
 - Score is **not** stored. It is derived from `room_progress` + `teams` by one Python function, so
   there is one source of truth and no cache to invalidate.
 - Timestamps are `timestamptz`, always UTC. Only the browser formats to local time.
-- Migration files: `supabase/migrations/0001_init.sql`, `0002_seed_event.sql`
-  (seed one event, passcode `REBOOT` hashed, five team codes `TEAM01`–`TEAM10`).
+- Migration files are numbered in `supabase/migrations/`. Seed the event with an organizer-supplied
+  passcode; teams register themselves when they join.
 
 ---
 
@@ -508,14 +507,14 @@ Estimates assume one developer with AI pairing; treat them as ranges, not promis
 
 | # | Phase | Deliverable | Est. |
 |---|---|---|---|
-| 0 | Foundations | Repo split (`frontend/`, `backend/`, `supabase/`, `legacy/`), Vite + TS + Tailwind running, FastAPI `/api/health` running, `.env.example`, lint/format scripts, README rewritten | 0.5 d |
+| 0 | Foundations | Repo split (`frontend/`, `backend/`, `supabase/`), Vite + TS + Tailwind running, FastAPI `/api/health` running, `.env.example`, lint/format scripts, README rewritten | 0.5 d |
 | 1 | Data | Supabase project, migrations applied, seed event + 10 teams, `db.py` + health check hitting the DB | 0.5–1 d |
 | 2 | Backend core | Auth + JWT, room content, `state`, `open`, `hint`, `run` + QuickJS runner, scoring, `final`, pytest suite | 2–3 d |
 | 3 | Frontend shell | Tokens, UI primitives, router, auth gate, landing, login, 404 | 1.5–2 d |
 | 4 | Play experience | Dashboard layout, CodeMirror, run results, timers, hints, code pieces, final lock, mobile layout | 3–4 d |
 | 5 | Compete | Leaderboard + teams + team detail endpoints and pages, polling, podium, filters | 1.5–2 d |
 | 6 | Organizer + polish | Admin console, light theme, sounds/confetti, a11y pass, skeletons, empty states | 1.5–2 d |
-| 7 | Ship | Deploy FE + BE, CI, 20-simulated-team load test, runbook, `/legacy` redirect | 1 d |
+| 7 | Ship | Deploy FE + BE, CI, 20-simulated-team load test, runbook | 1 d |
 
 **MVP cut line: end of phase 5.** That is a complete, honest, good-looking game with a real
 shared leaderboard. Phases 6–7 are the difference between "works" and "runs at an event".
@@ -556,10 +555,10 @@ and two teams racing at once.
 | Backend | Render / Fly.io / Railway (Docker) | Free tiers sleep; add a keep-alive ping during the event |
 | Database | Supabase cloud | Free tier is ample; take a backup before the event |
 | CI | GitHub Actions | `ruff` + `pytest` + `tsc --noEmit` + `vitest` + `vite build` |
-| Old site | Keep GitHub Pages on `/legacy` | Then swap the repo Pages source or add a redirect |
 
 Secrets: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `ORGANIZER_PASSCODE`,
-`CORS_ORIGINS`. The service-role key is **backend only** — never a `VITE_` variable.
+`FINAL_CODE`, `FINAL_WORD`, `CORS_ORIGINS`. The service-role key is **backend only** — never a
+`VITE_` variable.
 
 CORS is an explicit allowlist (`http://localhost:5173` + the deployed origin), not `*`.
 
@@ -654,4 +653,3 @@ I have picked a default for each; tell me which to change and I will fold it in.
 - [ ] Design tokens only — no hard-coded hex in components.
 - [ ] Lighthouse ≥ 95 accessibility and performance on `/` and `/leaderboard`.
 - [ ] README explains setup in under 10 commands.
-- [ ] `/legacy` still serves the old game until the new one has survived a real session.

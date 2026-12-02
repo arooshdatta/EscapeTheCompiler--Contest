@@ -6,7 +6,6 @@ import { useAuth } from "@/lib/auth";
 import { AdminPage } from "@/pages/AdminPage";
 import { LandingPage } from "@/pages/LandingPage";
 import { LeaderboardPage } from "@/pages/LeaderboardPage";
-import { LegacyPage } from "@/pages/LegacyPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlayPage } from "@/pages/PlayPage";
@@ -38,7 +37,6 @@ export function AppRoutes() {
         <Route path="teams" element={<TeamsPage />} />
         <Route path="teams/:teamId" element={<TeamDetailPage />} />
         <Route path="admin" element={<AdminPage />} />
-        <Route path="legacy" element={<LegacyPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

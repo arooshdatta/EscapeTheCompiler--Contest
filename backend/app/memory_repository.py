@@ -14,6 +14,7 @@ from app.clock import utcnow
 from app.config import get_settings
 from app.content.rooms import ROOMS
 from app.models import Event, Progress, Submission, Team
+from app.repository import UniqueViolation
 from app.security import hash_passcode
 
 TEAM_NAMES = [
@@ -53,7 +54,13 @@ class MemoryRepository:
             return replace(event) if event else None
 
     def create_event(
-        self, slug: str, name: str, passcode_hash: str, total_seconds: int, room_seconds: int
+        self,
+        slug: str,
+        name: str,
+        passcode_hash: str,
+        total_seconds: int,
+        room_seconds: int,
+        join_code_hash: str | None = None,
     ) -> Event:
         with self._lock:
             event = Event(
@@ -63,9 +70,14 @@ class MemoryRepository:
                 passcode_hash=passcode_hash,
                 total_seconds=total_seconds,
                 room_seconds=room_seconds,
+                join_code_hash=join_code_hash or passcode_hash,
             )
             self.events[event.id] = event
             return replace(event)
+
+    def save_event(self, event: Event) -> None:
+        with self._lock:
+            self.events[event.id] = replace(event)
 
     # teams
     def find_team(self, event_id: str, code: str) -> Team | None:
@@ -89,6 +101,11 @@ class MemoryRepository:
         pin_hash: str | None = None,
     ) -> Team:
         with self._lock:
+            if any(
+                team.event_id == event_id and team.code == code
+                for team in self.teams.values()
+            ):
+                raise UniqueViolation(f"Team code {code} already exists for event {event_id}.")
             team = Team(
                 id=f"team-{len(self.teams) + 1}",
                 event_id=event_id,

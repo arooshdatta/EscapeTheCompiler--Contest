@@ -37,7 +37,7 @@ export function CodePieces({
 
         {escaped ? (
           <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-success">
-            <Sparkles size={15} /> SYSTEM REBOOTED (+50 PTS)
+            <Sparkles size={15} /> SYSTEM RESTORED (+50 PTS)
           </div>
         ) : canEscape ? (
           <Button

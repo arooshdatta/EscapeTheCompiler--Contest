@@ -9,7 +9,8 @@ from datetime import timedelta
 from app.clock import utcnow
 from app.config import get_settings
 from app.models import Progress
-from conftest import PASSCODE
+from app.security import verify_passcode
+from conftest import PASSCODE, TEAM_PIN
 
 SOLUTIONS = {
     "stack": """
@@ -84,89 +85,121 @@ function caesarDecode(text, shift) {
 }
 
 
-def login(client, code="TEAM01", name="Null Pointer Exception", passcode=PASSCODE):
+def test_registration_requires_team_name(client):
     response = client.post(
-        "/api/auth/login",
+        "/api/auth/register",
+        json={"join_code": PASSCODE, "pin": TEAM_PIN, "members": ["Aarav"]},
+    )
+    assert response.status_code == 422
+
+
+def test_registration_generates_code_without_starting_team(client, repo):
+    response = client.post(
+        "/api/auth/register",
         json={
-            "team_code": code,
-            "team_name": name,
+            "join_code": PASSCODE,
+            "team_name": "New Team",
+            "pin": TEAM_PIN,
             "members": ["Aarav", "Meera"],
-            "passcode": passcode,
         },
     )
     assert response.status_code == 200, response.text
-    return response.json()
+    code = response.json()["team_code"]
+    assert len(code) == 4 and code.isalnum() and code == code.upper()
+    team = repo.find_team(repo.get_active_event().id, code)
+    assert team is not None
+    assert team.started_at is None
+    assert team.pin_hash and verify_passcode(TEAM_PIN, team.pin_hash)
+    login = client.post("/api/auth/login", json={"team_code": code, "pin": TEAM_PIN})
+    assert login.status_code == 200, login.text
+    assert repo.find_team(repo.get_active_event().id, code).started_at is not None
 
 
-def test_registration_requires_team_name(client):
-    response = client.post(
-        "/api/auth/login",
-        json={"team_code": "NEWTEAM", "team_name": ""},
+def test_registration_retries_unique_team_code_collision(client, monkeypatch):
+    first = client.post(
+        "/api/auth/register",
+        json={
+            "join_code": PASSCODE,
+            "team_name": "First Team",
+            "pin": TEAM_PIN,
+            "members": ["Aarav"],
+        },
     )
-    assert response.status_code == 422
-    assert response.json()["code"] == "name_required"
+    assert first.status_code == 200
+
+    from app.routers import auth as auth_router
+
+    codes = iter([first.json()["team_code"], "A0B1"])
+    monkeypatch.setattr(auth_router, "_new_team_code", lambda: next(codes))
+    second = client.post(
+        "/api/auth/register",
+        json={
+            "join_code": PASSCODE,
+            "team_name": "Second Team",
+            "pin": TEAM_PIN,
+            "members": ["Meera"],
+        },
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["team_code"] == "A0B1"
 
 
-def test_team_code_cannot_be_hijacked_with_a_different_name(client, auth):
+def test_missing_team_and_wrong_pin_have_same_error(client, auth):
     auth()
-    response = client.post(
+    wrong_pin = client.post(
         "/api/auth/login",
-        json={"team_code": "TEAM01", "team_name": "Impostors", "passcode": PASSCODE},
+        json={"team_code": auth.team_code, "pin": "000000"},
     )
-    assert response.status_code == 409
-    assert response.json()["code"] == "name_taken"
+    missing_code = "ZZZZ" if auth.team_code != "ZZZZ" else "YYYY"
+    missing_team = client.post(
+        "/api/auth/login", json={"team_code": missing_code, "pin": TEAM_PIN}
+    )
+    assert wrong_pin.status_code == missing_team.status_code == 401
+    assert wrong_pin.json() == missing_team.json()
+    assert wrong_pin.json()["message"] == "Team code or PIN is incorrect."
 
 
-def test_team_pin_prevents_hijacking_even_with_same_name(client):
-    # Team 1 registers with PIN 1234
+def test_team_login_locks_after_five_failed_pins(client, auth, repo):
+    auth()
+    responses = [
+        client.post(
+            "/api/auth/login",
+            json={"team_code": auth.team_code, "pin": "000000"},
+        )
+        for _ in range(5)
+    ]
+    assert [response.status_code for response in responses] == [401, 401, 401, 401, 429]
+    assert responses[-1].json()["code"] == "locked"
+    team = repo.find_team(repo.get_active_event().id, auth.team_code)
+    assert team.failed_logins == 5
+    assert team.locked_until is not None and team.locked_until > utcnow()
+
+
+def test_registration_rejects_non_six_digit_pin(client):
     res = client.post(
-        "/api/auth/login",
+        "/api/auth/register",
         json={
-            "team_code": "TEAM99",
+            "join_code": PASSCODE,
             "team_name": "Secret Agents",
             "pin": "1234",
-            "passcode": PASSCODE,
+            "members": ["Aarav"],
         },
     )
-    assert res.status_code == 200
+    assert res.status_code == 422
 
-    # Attacker types same code and same name, but wrong PIN
-    res_fail = client.post(
-        "/api/auth/login",
-        json={
-            "team_code": "TEAM99",
-            "team_name": "Secret Agents",
-            "pin": "0000",
-            "passcode": PASSCODE,
-        },
-    )
-    assert res_fail.status_code == 401
-    assert res_fail.json()["code"] == "bad_pin"
 
-    # Attacker omits PIN
-    res_no_pin = client.post(
-        "/api/auth/login",
+def test_registration_rejects_wrong_join_code(client):
+    res = client.post(
+        "/api/auth/register",
         json={
-            "team_code": "TEAM99",
+            "join_code": "WRONG-CODE",
             "team_name": "Secret Agents",
-            "pin": "",
-            "passcode": PASSCODE,
+            "pin": TEAM_PIN,
+            "members": ["Aarav"],
         },
     )
-    assert res_no_pin.status_code == 401
-    assert res_no_pin.json()["code"] == "pin_required"
-
-    # Teammate types correct PIN
-    res_ok = client.post(
-        "/api/auth/login",
-        json={
-            "team_code": "TEAM99",
-            "team_name": "Secret Agents",
-            "pin": "1234",
-            "passcode": PASSCODE,
-        },
-    )
-    assert res_ok.status_code == 200
+    assert res.status_code == 401
+    assert res.json()["code"] == "bad_join_code"
 
 
 def test_state_requires_a_token(client):
@@ -215,7 +248,7 @@ def test_full_run_solves_every_room_and_escapes(client, auth):
 
     board = client.get("/api/leaderboard").json()
     assert board["total_teams"] == 1
-    assert board["rows"][0]["code"] == "TEAM01"
+    assert board["rows"][0]["code"] == auth.team_code
     assert board["rows"][0]["score"] == 700
 
 
@@ -297,7 +330,7 @@ def test_public_team_pages(client, auth):
     assert detail["submissions"] == 1
 
 
-def test_organizer_can_create_and_reset_teams(client, organizer_auth):
+def test_organizer_can_create_and_reset_teams(client, organizer_auth, repo):
     created = client.post(
         "/api/admin/teams",
         json={"code": "team99", "name": "Late Joiners", "members": ["Zoya"]},
@@ -305,6 +338,19 @@ def test_organizer_can_create_and_reset_teams(client, organizer_auth):
     )
     assert created.status_code == 200, created.text
     assert created.json()["code"] == "TEAM99"
+    assert len(created.json()["pin"]) == 6
+    assert created.json()["pin"].isdigit()
+    created_team = repo.find_team(repo.get_active_event().id, "TEAM99")
+    assert created_team is not None
+    assert verify_passcode(created.json()["pin"], created_team.pin_hash)
+    login = client.post(
+        "/api/auth/login",
+        json={"team_code": "TEAM99", "pin": created.json()["pin"]},
+    )
+    assert login.status_code == 200, login.text
+    assert "pin" not in client.get(
+        "/api/admin/teams", headers=organizer_auth
+    ).json()[0]
 
     reset = client.post("/api/admin/event/reset", headers=organizer_auth)
     assert reset.status_code == 200
@@ -335,3 +381,16 @@ def test_organizer_can_delete_team(client, organizer_auth):
 def test_organizer_endpoints_need_an_organizer_token(client, auth):
     team_headers = auth()
     assert client.get("/api/admin/teams", headers=team_headers).status_code == 403
+
+
+def test_organizer_login_locks_after_five_failed_attempts(client, repo):
+    responses = [
+        client.post("/api/auth/organizer", json={"passcode": "wrong-passcode"})
+        for _ in range(5)
+    ]
+    assert [response.status_code for response in responses] == [401, 401, 401, 401, 429]
+    assert responses[-1].json()["code"] == "locked"
+    event = repo.get_active_event()
+    assert event.organizer_failed_logins == 5
+    assert event.organizer_locked_until is not None
+    assert event.organizer_locked_until > utcnow()

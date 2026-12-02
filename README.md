@@ -29,21 +29,22 @@
 - ⏱️ **Server-Authoritative Timing:** A 90-minute tournament clock and 15-minute room countdowns. Timers, hint penalties (-20 pts each), speed bonuses, and scores are managed strictly on the backend.
 - 🏆 **Live Real-Time Leaderboard:** Dynamic scoreboard featuring top-3 podium highlights, team search, and per-room solve badges.
 - 🛠️ **Organizer Admin Console:** A password-protected `/admin` dashboard to monitor teams, review live submissions and error logs, reset timers, and delete teams.
-- 🏛️ **Legacy Fallback:** The original standalone client-only version remains accessible at `/legacy`.
 
 ---
 
 ## 🧩 The Five Escape Rooms
 
-| Room | Title | Algorithm / Concept | Output Fragment |
-| :---: | :--- | :--- | :---: |
-| **01** | **Stack Overflow** | Postfix / Reverse Polish Notation (`evalPostfix`) | `0x45` |
-| **02** | **Rotated Search** | Modified Binary Search on Rotated Sorted Array (`searchRotated`) | `0x53` |
-| **03** | **Network Trap** | Breadth-First Search (BFS) Graph Traversal (`bfs`) | `0x43` |
-| **04** | **Off-By-One Anomaly** | Array Bounds & Cumulative Logic Debugging (`sumArray`) | `0x41` |
-| **05** | **Cipher Lock** | Caesar / Shift Cipher Decoder (`caesarDecode`) | `0x50` |
+| Room | Title | Algorithm / Concept |
+| :---: | :--- | :--- |
+| **01** | **Stack Overflow** | Postfix / Reverse Polish Notation (`evalPostfix`) |
+| **02** | **Rotated Search** | Modified Binary Search on Rotated Sorted Array (`searchRotated`) |
+| **03** | **Network Trap** | Breadth-First Search (BFS) Graph Traversal (`bfs`) |
+| **04** | **Off-By-One Anomaly** | Array Bounds & Cumulative Logic Debugging (`sumArray`) |
+| **05** | **Cipher Lock** | Caesar / Shift Cipher Decoder (`caesarDecode`) |
 
-Once all 5 rooms are completed, teams unlock the **System Vault**, assemble the 5 reboot fragments (`ESCAPE`), and trigger the system restore before the countdown expires.
+Once all 5 rooms are completed, teams unlock the **System Vault**, assemble the hidden fragments, and enter the final passphrase before the countdown expires.
+
+For a live backend, set `FINAL_CODE` and `FINAL_WORD` in `backend/.env` alongside the required database and authentication settings. Memory mode uses test-only values when those settings are blank.
 
 ---
 

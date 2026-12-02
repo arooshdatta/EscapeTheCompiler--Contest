@@ -6,7 +6,7 @@ team can see exactly what each endpoint accepts and returns.
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Strict(BaseModel):
@@ -18,12 +18,39 @@ class Strict(BaseModel):
 # ── Auth ──────────────────────────────────────────────────────────────────
 
 
+class RegisterRequest(Strict):
+    join_code: str = Field(min_length=1, max_length=100)
+    team_name: str = Field(min_length=2, max_length=40)
+    pin: str = Field(pattern=r"^\d{6}$")
+    members: list[str] = Field(min_length=1, max_length=4)
+
+    @field_validator("join_code", mode="before")
+    @classmethod
+    def trim_join_code(cls, value: str) -> str:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("team_name", mode="before")
+    @classmethod
+    def trim_team_name(cls, value: str) -> str:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("members")
+    @classmethod
+    def validate_members(cls, values: list[str]) -> list[str]:
+        cleaned = [name.strip() for name in values]
+        if any(not name or len(name) > 40 for name in cleaned):
+            raise ValueError("Each member name must contain 1 to 40 characters.")
+        return cleaned
+
+
 class LoginRequest(Strict):
     team_code: str = Field(min_length=1, max_length=32)
-    team_name: str = Field(default="", max_length=60)
-    pin: str = Field(default="", max_length=32)
-    members: list[str] = Field(default_factory=list, max_length=10)
-    passcode: str = Field(default="", max_length=100)
+    pin: str = Field(pattern=r"^\d{6}$")
+
+    @field_validator("team_code", mode="before")
+    @classmethod
+    def normalize_team_code(cls, value: str) -> str:
+        return value.strip().upper() if isinstance(value, str) else value
 
 
 class OrganizerLoginRequest(Strict):
@@ -44,6 +71,11 @@ class TeamOut(BaseModel):
 
 class AuthResponse(BaseModel):
     token: str
+    team: TeamOut
+
+
+class RegistrationResponse(BaseModel):
+    team_code: str
     team: TeamOut
 
 
@@ -196,6 +228,11 @@ class TeamCreate(Strict):
     code: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=60)
     members: list[str] = Field(default_factory=list, max_length=10)
+    pin: str | None = Field(default=None, pattern=r"^\d{6}$")
+
+
+class TeamCreated(TeamSummary):
+    pin: str
 
 
 class TeamUpdate(Strict):

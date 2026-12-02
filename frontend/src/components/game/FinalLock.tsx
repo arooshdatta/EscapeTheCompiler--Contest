@@ -83,7 +83,7 @@ export function FinalLock({
             >
               <Input
                 id="final-code"
-                placeholder="e.g. 9463"
+                placeholder="4 digits"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 maxLength={8}
@@ -100,7 +100,7 @@ export function FinalLock({
             >
               <Input
                 id="final-word"
-                placeholder="e.g. REBOOT"
+                placeholder="the decoded word"
                 value={word}
                 onChange={(e) => setWord(e.target.value.toUpperCase())}
                 className="font-mono text-base tracking-widest uppercase"

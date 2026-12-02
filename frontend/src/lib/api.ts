@@ -1,10 +1,14 @@
 import type {
+  AdminTeamCreateInput,
+  AdminTeamCreated,
   AuthResponse,
   FinalResult,
   GameState,
   HintResult,
   Leaderboard,
   LoginInput,
+  RegisterInput,
+  RegistrationResponse,
   RoomPublic,
   RunResult,
   Submission,
@@ -73,6 +77,12 @@ export const api = {
   login: (input: LoginInput) =>
     request<AuthResponse>("/api/auth/login", { method: "POST", body: input }),
 
+  register: (input: RegisterInput) =>
+    request<RegistrationResponse>("/api/auth/register", {
+      method: "POST",
+      body: input,
+    }),
+
   organizerLogin: (passcode: string) =>
     request<{ token: string }>("/api/auth/organizer", {
       method: "POST",
@@ -110,6 +120,13 @@ export const api = {
   team: (teamId: string) => request<TeamDetail>(`/api/teams/${teamId}`),
 
   adminTeams: (token: string) => request<TeamSummary[]>("/api/admin/teams", { token }),
+
+  adminCreateTeam: (token: string, input: AdminTeamCreateInput) =>
+    request<AdminTeamCreated>("/api/admin/teams", {
+      method: "POST",
+      token,
+      body: input,
+    }),
 
   adminResetTeam: (token: string, teamId: string) =>
     request<TeamSummary>(`/api/admin/teams/${teamId}/reset`, { method: "POST", token }),

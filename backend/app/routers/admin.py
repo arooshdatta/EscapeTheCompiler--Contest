@@ -1,5 +1,7 @@
 """Organizer console endpoints. Everything here requires an organizer token."""
 
+import secrets
+
 from fastapi import APIRouter, Depends
 
 from app.clock import utcnow
@@ -11,10 +13,12 @@ from app.schemas import (
     OkResponse,
     SubmissionOut,
     TeamCreate,
+    TeamCreated,
     TeamSummary,
     TeamUpdate,
 )
 from app.services import standings
+from app.security import hash_passcode
 
 router = APIRouter(
     prefix="/api/admin",
@@ -55,18 +59,26 @@ def list_teams(repo: Repository = Depends(get_repository)) -> list[TeamSummary]:
     ]
 
 
-@router.post("/teams", response_model=TeamSummary)
+@router.post("/teams", response_model=TeamCreated)
 def create_team(
     body: TeamCreate, repo: Repository = Depends(get_repository)
-) -> TeamSummary:
+) -> TeamCreated:
     event = _active_event(repo)
     code = body.code.strip().upper()
 
     if repo.find_team(event.id, code) is not None:
         raise ApiError("team_exists", f"Team {code} already exists.", status=409)
 
-    team = repo.create_team(event.id, code, body.name.strip(), body.members)
-    return standings.summary_for(team, [], event, utcnow())
+    pin = body.pin or f"{secrets.randbelow(1_000_000):06d}"
+    team = repo.create_team(
+        event.id,
+        code,
+        body.name.strip(),
+        [member.strip() for member in body.members if member.strip()],
+        pin_hash=hash_passcode(pin),
+    )
+    summary = standings.summary_for(team, [], event, utcnow())
+    return TeamCreated(**summary.model_dump(), pin=pin)
 
 
 @router.patch("/teams/{team_id}", response_model=TeamSummary)
