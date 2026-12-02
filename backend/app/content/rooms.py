@@ -8,8 +8,13 @@ allowed to see (see schemas.RoomPublic).
 from dataclasses import dataclass, field
 from typing import Any
 
-FINAL_CODE = "9463"
-FINAL_WORD = "REBOOT"
+from app.config import get_settings
+
+_SETTINGS = get_settings()
+
+
+def _caesar_encode(text: str, shift: int) -> str:
+    return "".join(chr((ord(char) - 65 + shift) % 26 + 65) for char in text)
 
 
 @dataclass(frozen=True)
@@ -97,9 +102,9 @@ ROOMS: tuple[Room, ...] = (
             "java": "evalPostfix",
         },
         tests=(
-            TestCase(args=[["5", "2", "3", "*", "+", "2", "-"]], expected=9),
-            TestCase(args=[["4", "2", "/", "3", "+"]], expected=5),
-            TestCase(args=[["2", "3", "1", "*", "+", "9", "-"]], expected=-4),
+            TestCase(args=[["8", "4", "-", "3", "*"]], expected=12),
+            TestCase(args=[["9", "3", "/", "2", "+"]], expected=5),
+            TestCase(args=[["7", "2", "*", "5", "-"]], expected=9),
         ),
         hints=(
             "Numbers are pushed. For an operator, pop two values.",
@@ -107,7 +112,7 @@ ROOMS: tuple[Room, ...] = (
             "Switch on the token: if it is + - * / pop b, pop a and push the result; "
             "else push Number(token).",
         ),
-        code_piece="9",
+        code_piece=_SETTINGS.final_code[0],
     ),
     Room(
         id="array",
@@ -167,10 +172,10 @@ ROOMS: tuple[Room, ...] = (
             "java": "searchRotated",
         },
         tests=(
-            TestCase(args=[[6, 7, 8, 1, 2, 3, 4, 5], 2], expected=4),
-            TestCase(args=[[4, 5, 6, 7, 0, 1, 2], 0], expected=4),
-            TestCase(args=[[1], 1], expected=0),
-            TestCase(args=[[3, 1], 5], expected=-1),
+            TestCase(args=[[10, 11, 12, 2, 3, 4, 5], 3], expected=4),
+            TestCase(args=[[30, 40, 50, 5, 10, 20], 10], expected=4),
+            TestCase(args=[[8, 9, 1, 2, 3, 4], 6], expected=-1),
+            TestCase(args=[[2, 3, 4, 5, 1], 1], expected=4),
         ),
         hints=(
             "Even in a rotated array, one half around mid is always sorted.",
@@ -178,7 +183,7 @@ ROOMS: tuple[Room, ...] = (
             "If target lies inside the sorted half, move into it; otherwise move to "
             "the other half.",
         ),
-        code_piece="4",
+        code_piece=_SETTINGS.final_code[1],
     ),
     Room(
         id="graph",
@@ -249,20 +254,20 @@ ROOMS: tuple[Room, ...] = (
             TestCase(
                 args=[
                     {
-                        "A": ["B", "C"],
-                        "B": ["A", "D"],
-                        "C": ["A", "D", "E"],
-                        "D": ["B", "C", "F"],
-                        "E": ["C", "F"],
-                        "F": ["D", "E"],
+                        "A": ["B", "D"],
+                        "B": ["A", "C", "E"],
+                        "C": ["B", "F"],
+                        "D": ["A", "E"],
+                        "E": ["B", "D", "F"],
+                        "F": ["C", "E"],
                     },
                     "A",
                 ],
-                expected="ABCDEF",
+                expected="ABDCEF",
             ),
             TestCase(
-                args=[{"X": ["Y"], "Y": ["X", "Z"], "Z": ["Y"]}, "Y"],
-                expected="YXZ",
+                args=[{"M": ["N", "P"], "N": ["M", "Q"], "P": ["M"], "Q": ["N"]}, "M"],
+                expected="MNPQ",
             ),
         ),
         hints=(
@@ -271,7 +276,7 @@ ROOMS: tuple[Room, ...] = (
             "while queue is not empty: node = queue.shift(); order += node; push "
             "unvisited neighbours.",
         ),
-        code_piece="6",
+        code_piece=_SETTINGS.final_code[2],
     ),
     Room(
         id="debug",
@@ -342,16 +347,16 @@ ROOMS: tuple[Room, ...] = (
             "java": "sumArray",
         },
         tests=(
-            TestCase(args=[[1, 2, 3, 4, 5]], expected=15),
-            TestCase(args=[[]], expected=0),
-            TestCase(args=[[10]], expected=10),
+            TestCase(args=[[4, 6, 8]], expected=18),
+            TestCase(args=[[-2, 3, 5]], expected=6),
+            TestCase(args=[[11]], expected=11),
         ),
         hints=(
             "The bug is in the for loop line.",
             "The last valid index of an array is length - 1.",
             "Change <= to < in the loop condition.",
         ),
-        code_piece="3",
+        code_piece=_SETTINGS.final_code[3],
     ),
     Room(
         id="cipher",
@@ -411,16 +416,19 @@ ROOMS: tuple[Room, ...] = (
             "java": "caesarDecode",
         },
         tests=(
-            TestCase(args=["UHERRW", 3], expected="REBOOT"),
-            TestCase(args=["KHOOR", 3], expected="HELLO"),
-            TestCase(args=["ABC", 1], expected="ZAB"),
+            TestCase(
+                args=[_caesar_encode(_SETTINGS.final_word, 5), 5],
+                expected=_SETTINGS.final_word,
+            ),
+            TestCase(args=["LIPPS", 4], expected="HELLO"),
+            TestCase(args=["BCD", 1], expected="ABC"),
         ),
         hints=(
             "Use charCodeAt and String.fromCharCode in JS, or ord/chr in Python. 'A' is 65.",
             "Convert: (code - 65 - shift + 26) % 26 + 65.",
             "Loop over text, apply the formula to each letter and append to out.",
         ),
-        code_piece="REBOOT",
+        code_piece=_SETTINGS.final_word,
     ),
 )
 

@@ -4,12 +4,13 @@ Runs user Python code in an isolated subprocess with time and memory constraints
 """
 
 import json
-import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from app.content.rooms import Room
+from app.services.runners.safe_env import build_safe_env
 from app.services.js_runner import (
     MAX_CODE_LENGTH,
     PROCESS_TIMEOUT_SECONDS,
@@ -99,15 +100,17 @@ def run_python_tests(
     }
 
     try:
-        process = subprocess.run(
-            [python_binary, "-B", "-c", PYTHON_HARNESS],
-            input=json.dumps(payload),
-            capture_output=True,
-            text=True,
-            timeout=PROCESS_TIMEOUT_SECONDS,
-            cwd=os.environ.get("TEMP", "."),
-            check=False,
-        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            process = subprocess.run(
+                [python_binary, "-B", "-c", PYTHON_HARNESS],
+                input=json.dumps(payload),
+                capture_output=True,
+                text=True,
+                timeout=PROCESS_TIMEOUT_SECONDS,
+                env=build_safe_env(),
+                cwd=tmpdir,
+                check=False,
+            )
     except FileNotFoundError:
         return _fatal(room, "The Python runner is not available right now.")
     except subprocess.TimeoutExpired:

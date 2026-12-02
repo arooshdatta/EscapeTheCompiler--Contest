@@ -7,7 +7,9 @@ JWT auth, the game rules, and the Node sandbox.
 from datetime import timedelta
 
 from app.clock import utcnow
+from app.config import get_settings
 from app.models import Progress
+from conftest import PASSCODE
 
 SOLUTIONS = {
     "stack": """
@@ -82,7 +84,7 @@ function caesarDecode(text, shift) {
 }
 
 
-def login(client, code="TEAM01", name="Null Pointer Exception", passcode="REBOOT"):
+def login(client, code="TEAM01", name="Null Pointer Exception", passcode=PASSCODE):
     response = client.post(
         "/api/auth/login",
         json={
@@ -109,7 +111,7 @@ def test_team_code_cannot_be_hijacked_with_a_different_name(client, auth):
     auth()
     response = client.post(
         "/api/auth/login",
-        json={"team_code": "TEAM01", "team_name": "Impostors", "passcode": "REBOOT"},
+        json={"team_code": "TEAM01", "team_name": "Impostors", "passcode": PASSCODE},
     )
     assert response.status_code == 409
     assert response.json()["code"] == "name_taken"
@@ -123,7 +125,7 @@ def test_team_pin_prevents_hijacking_even_with_same_name(client):
             "team_code": "TEAM99",
             "team_name": "Secret Agents",
             "pin": "1234",
-            "passcode": "REBOOT",
+            "passcode": PASSCODE,
         },
     )
     assert res.status_code == 200
@@ -135,7 +137,7 @@ def test_team_pin_prevents_hijacking_even_with_same_name(client):
             "team_code": "TEAM99",
             "team_name": "Secret Agents",
             "pin": "0000",
-            "passcode": "REBOOT",
+            "passcode": PASSCODE,
         },
     )
     assert res_fail.status_code == 401
@@ -148,7 +150,7 @@ def test_team_pin_prevents_hijacking_even_with_same_name(client):
             "team_code": "TEAM99",
             "team_name": "Secret Agents",
             "pin": "",
-            "passcode": "REBOOT",
+            "passcode": PASSCODE,
         },
     )
     assert res_no_pin.status_code == 401
@@ -161,7 +163,7 @@ def test_team_pin_prevents_hijacking_even_with_same_name(client):
             "team_code": "TEAM99",
             "team_name": "Secret Agents",
             "pin": "1234",
-            "passcode": "REBOOT",
+            "passcode": PASSCODE,
         },
     )
     assert res_ok.status_code == 200
@@ -202,7 +204,9 @@ def test_full_run_solves_every_room_and_escapes(client, auth):
     assert wrong.json()["code"] == "bad_final"
 
     final = client.post(
-        "/api/game/final", json={"code": "9463", "word": "REBOOT"}, headers=headers
+        "/api/game/final",
+        json={"code": get_settings().final_code, "word": get_settings().final_word},
+        headers=headers,
     )
     assert final.status_code == 200, final.text
     assert final.json()["escaped"] is True
@@ -266,7 +270,7 @@ def test_room_closes_after_fifteen_minutes(client, auth, repo):
     state = client.get("/api/game/state", headers=headers).json()
     stack = state["rooms"][0]
     assert stack["status"] == "closed"
-    assert stack["code_piece"] == "9"
+    assert stack["code_piece"] == get_settings().final_code[0]
 
     response = client.post(
         "/api/game/rooms/stack/run",

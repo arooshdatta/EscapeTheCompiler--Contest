@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.content.rooms import Room
 from app.services.code_runner import compare_results
+from app.services.runners.safe_env import build_safe_env
 from app.services.js_runner import (
     MAX_CODE_LENGTH,
     RunResult,
@@ -176,6 +177,7 @@ def run_java_tests(
                 capture_output=True,
                 text=True,
                 timeout=COMPILE_TIMEOUT_SECONDS,
+                env=build_safe_env(),
                 cwd=tmpdir,
                 check=False,
             )
@@ -198,6 +200,7 @@ def run_java_tests(
                 capture_output=True,
                 text=True,
                 timeout=EXEC_TIMEOUT_SECONDS,
+                env=build_safe_env(),
                 cwd=tmpdir,
                 check=False,
             )

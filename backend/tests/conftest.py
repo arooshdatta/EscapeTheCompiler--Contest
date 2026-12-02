@@ -1,9 +1,12 @@
 import os
 
 ORGANIZER_PASSCODE = "test-organizer-passcode"
+PASSCODE = "EVENT-ACCESS"
 os.environ["JWT_SECRET"] = "test-secret-at-least-thirty-two-bytes-long"
 os.environ["REPOSITORY"] = "memory"
 os.environ["ORGANIZER_PASSCODE"] = ORGANIZER_PASSCODE
+os.environ["FINAL_CODE"] = "7281"
+os.environ["FINAL_WORD"] = "NEXUS"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +16,6 @@ from app.main import app
 from app.memory_repository import MemoryRepository
 from app.security import hash_passcode
 
-PASSCODE = "REBOOT"
 # Hashing is deliberately slow; do it once for every test run.
 PASSCODE_HASH = hash_passcode(PASSCODE)
 

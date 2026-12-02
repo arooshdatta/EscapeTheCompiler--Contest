@@ -1,7 +1,7 @@
 """Create the active event in the database.
 
     cd backend
-    python scripts/seed_event.py --passcode REBOOT
+    python scripts/seed_event.py --passcode <event-passcode>
 
 Run it once per event. It needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY
 in backend/.env.
@@ -22,7 +22,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Create an Escape the Compiler event.")
     parser.add_argument("--name", default="Escape the Compiler")
     parser.add_argument("--slug", default="spring-2026")
-    parser.add_argument("--passcode", default="REBOOT", help="The passcode players type.")
+    parser.add_argument("--passcode", required=True, help="The passcode players type.")
     args = parser.parse_args()
 
     settings = get_settings()

@@ -16,12 +16,13 @@ would not reveal the answers.
 """
 
 import json
-import os
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.content.rooms import Room, TestCase
+from app.services.runners.safe_env import build_safe_env
 
 HARNESS_PATH = Path(__file__).with_name("js_harness.js")
 PROCESS_TIMEOUT_SECONDS = 10
@@ -103,21 +104,23 @@ def run_tests(code: str, room: Room, node_binary: str = "node") -> RunResult:
     }
 
     try:
-        process = subprocess.run(
-            [
-                node_binary,
-                "--no-warnings",
-                "--max-old-space-size=128",
-                "--disallow-code-generation-from-strings",
-                str(HARNESS_PATH),
-            ],
-            input=json.dumps(payload),
-            capture_output=True,
-            text=True,
-            timeout=PROCESS_TIMEOUT_SECONDS,
-            cwd=os.environ.get("TEMP", "."),
-            check=False,
-        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            process = subprocess.run(
+                [
+                    node_binary,
+                    "--no-warnings",
+                    "--max-old-space-size=128",
+                    "--disallow-code-generation-from-strings",
+                    str(HARNESS_PATH),
+                ],
+                input=json.dumps(payload),
+                capture_output=True,
+                text=True,
+                timeout=PROCESS_TIMEOUT_SECONDS,
+                env=build_safe_env(),
+                cwd=tmpdir,
+                check=False,
+            )
     except FileNotFoundError:
         # Node not installed on host -> cloud fallback
         return _run_js_cloud(code, room)

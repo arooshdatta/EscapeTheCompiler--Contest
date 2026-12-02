@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.content.rooms import get_room
+from app.content.rooms import Room, TestCase as RoomTestCase, get_room
 from app.services import code_runner
 
 
@@ -44,6 +44,36 @@ def test_python_runner_syntax_error():
     result = code_runner.run_tests(code, room, language="python")
     assert result.fatal is not None
     assert "Syntax" in result.fatal or "error" in result.fatal
+
+
+def test_python_runner_does_not_inherit_jwt_secret(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "sensitive-test-secret")
+    room = Room(
+        id="environment",
+        number=0,
+        title="Environment isolation",
+        topic="Security",
+        prompt="",
+        starter_code="",
+        entrypoint="read_secret",
+        tests=(RoomTestCase(args=[], expected=None),),
+        hints=(),
+        code_piece="",
+        entrypoints={"python": "read_secret"},
+    )
+    code = """
+import os
+
+def read_secret():
+    value = os.environ.get("JWT_SECRET")
+    print(value)
+    return value
+"""
+
+    result = code_runner.run_tests(code, room, language="python")
+
+    assert result.fatal is None
+    assert result.all_passed
 
 
 def test_cpp_runner_correct_solution():

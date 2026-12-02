@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import timedelta
 
 from app.clock import utcnow
+from app.config import get_settings
 from app.content.rooms import ROOMS
 from app.models import Event, Progress, Submission, Team
 from app.security import hash_passcode
@@ -182,7 +183,7 @@ def seed_demo_data(repo: MemoryRepository) -> None:
     repo.create_event(
         slug="live",
         name="Escape the Compiler",
-        passcode_hash=hash_passcode("REBOOT"),
+        passcode_hash=hash_passcode(get_settings().demo_event_passcode),
         total_seconds=90 * 60,
         room_seconds=15 * 60,
     )

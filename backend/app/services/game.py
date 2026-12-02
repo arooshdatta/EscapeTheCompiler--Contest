@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from app.clock import utcnow
 from app.config import get_settings
-from app.content.rooms import FINAL_CODE, FINAL_WORD, ROOMS, get_room
+from app.content.rooms import ROOMS, get_room
 from app.errors import ApiError
 from app.models import Event, Progress, Submission, Team
 from app.repository import Repository
@@ -284,7 +284,11 @@ def submit_final(repo: Repository, team: Team, code: str, word: str) -> FinalOut
         )
 
     team.final_attempts += 1
-    solved = code.strip() == FINAL_CODE and word.strip().upper() == FINAL_WORD
+    settings = get_settings()
+    solved = (
+        code.strip() == settings.final_code
+        and word.strip().upper() == settings.final_word
+    )
 
     if solved:
         team.escaped = True
