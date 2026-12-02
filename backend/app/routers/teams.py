@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from app.clock import utcnow
 from app.deps import get_repository
 from app.errors import ApiError
-from app.repository import Repository
+from app.repository import Repository, cached_read
 from app.schemas import TeamDetail, TeamSummary
 from app.services import standings
 
@@ -18,15 +18,19 @@ def list_teams(repo: Repository = Depends(get_repository)) -> list[TeamSummary]:
     if event is None:
         return []
 
-    now = utcnow()
-    progress_by_team: dict[str, list] = {}
-    for progress in repo.list_progress_for_event(event.id):
-        progress_by_team.setdefault(progress.team_id, []).append(progress)
+    def load() -> list[TeamSummary]:
+        now = utcnow()
+        teams = repo.list_teams(event.id)
+        progress_by_team: dict[str, list] = {team.id: [] for team in teams}
+        for progress in repo.list_progress_for_event(event.id, teams=teams):
+            progress_by_team.setdefault(progress.team_id, []).append(progress)
 
-    return [
-        standings.summary_for(team, progress_by_team.get(team.id, []), event, now)
-        for team in repo.list_teams(event.id)
-    ]
+        return [
+            standings.summary_for(team, progress_by_team.get(team.id, []), event, now)
+            for team in teams
+        ]
+
+    return cached_read(repo, "team-list", event.id, load)
 
 
 @router.get("/{team_id}", response_model=TeamDetail)

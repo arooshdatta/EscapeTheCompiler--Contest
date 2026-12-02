@@ -42,7 +42,7 @@ export function LeaderboardPage() {
             Live Leaderboard
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Real-time standings across all competing teams. Ties broken by faster finish time.
+            Real-time standings across all competing teams. Teams with tied scores and finish states share a rank.
           </p>
         </div>
 
@@ -63,7 +63,7 @@ export function LeaderboardPage() {
       ) : (
         <>
           {/* Top 3 Podium */}
-          {rows.length > 0 && (
+          {rows.length > 0 && rows[0].score > 0 && (
             <Podium teams={rows.slice(0, 3)} currentTeamId={team?.id} />
           )}
 

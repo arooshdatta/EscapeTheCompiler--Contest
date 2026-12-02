@@ -19,10 +19,11 @@ def _caesar_encode(text: str, shift: int) -> str:
 
 @dataclass(frozen=True)
 class TestCase:
-    """One hidden test: call the player's function with `args`, expect `expected`."""
+    """A test call and expected result; only samples are shown to players."""
 
     args: list[Any]
     expected: Any
+    is_sample: bool = False
 
 
 @dataclass(frozen=True)
@@ -102,9 +103,16 @@ ROOMS: tuple[Room, ...] = (
             "java": "evalPostfix",
         },
         tests=(
-            TestCase(args=[["8", "4", "-", "3", "*"]], expected=12),
-            TestCase(args=[["9", "3", "/", "2", "+"]], expected=5),
+            TestCase(args=[["8", "4", "-", "3", "*"]], expected=12, is_sample=True),
+            TestCase(args=[["9", "3", "/", "2", "+"]], expected=5, is_sample=True),
             TestCase(args=[["7", "2", "*", "5", "-"]], expected=9),
+            TestCase(args=[["2", "3", "+"]], expected=5),
+            TestCase(args=[["10", "2", "/"]], expected=5),
+            TestCase(args=[["3", "4", "+", "2", "*"]], expected=14),
+            TestCase(args=[["20", "5", "-", "3", "/"]], expected=5),
+            TestCase(args=[["2", "3", "4", "*", "+"]], expected=14),
+            TestCase(args=[["18", "3", "/", "2", "-"]], expected=4),
+            TestCase(args=[["5", "1", "2", "+", "4", "*", "+", "3", "-"]], expected=14),
         ),
         hints=(
             "Numbers are pushed. For an operator, pop two values.",
@@ -172,10 +180,16 @@ ROOMS: tuple[Room, ...] = (
             "java": "searchRotated",
         },
         tests=(
-            TestCase(args=[[10, 11, 12, 2, 3, 4, 5], 3], expected=4),
-            TestCase(args=[[30, 40, 50, 5, 10, 20], 10], expected=4),
+            TestCase(args=[[10, 11, 12, 2, 3, 4, 5], 3], expected=4, is_sample=True),
+            TestCase(args=[[30, 40, 50, 5, 10, 20], 10], expected=4, is_sample=True),
             TestCase(args=[[8, 9, 1, 2, 3, 4], 6], expected=-1),
             TestCase(args=[[2, 3, 4, 5, 1], 1], expected=4),
+            TestCase(args=[[], 1], expected=-1),
+            TestCase(args=[[1], 1], expected=0),
+            TestCase(args=[[4, 5, 6, 7, 0, 1, 2], 0], expected=4),
+            TestCase(args=[[4, 5, 6, 7, 0, 1, 2], 6], expected=2),
+            TestCase(args=[[6, 7, 1, 2, 3, 4, 5], 5], expected=6),
+            TestCase(args=[[5, 1, 3], 4], expected=-1),
         ),
         hints=(
             "Even in a rotated array, one half around mid is always sorted.",
@@ -264,11 +278,20 @@ ROOMS: tuple[Room, ...] = (
                     "A",
                 ],
                 expected="ABDCEF",
+                is_sample=True,
             ),
             TestCase(
                 args=[{"M": ["N", "P"], "N": ["M", "Q"], "P": ["M"], "Q": ["N"]}, "M"],
                 expected="MNPQ",
+                is_sample=True,
             ),
+            TestCase(args=[{"A": []}, "A"], expected="A"),
+            TestCase(args=[{"A": ["B"], "B": ["A"]}, "B"], expected="BA"),
+            TestCase(args=[{"S": ["A", "B", "C"], "A": ["S"], "B": ["S"], "C": ["S"]}, "S"], expected="SABC"),
+            TestCase(args=[{"A": ["B"], "B": ["A", "C"], "C": ["B", "D"], "D": ["C"]}, "A"], expected="ABCD"),
+            TestCase(args=[{"A": ["B", "C"], "B": ["A", "D"], "C": ["A", "D"], "D": ["B", "C"]}, "A"], expected="ABCD"),
+            TestCase(args=[{"A": ["B"], "B": ["A"], "X": ["Y"], "Y": ["X"]}, "X"], expected="XY"),
+            TestCase(args=[{}, "Z"], expected="Z"),
         ),
         hints=(
             "BFS uses a queue: take from the front, add neighbours to the back.",
@@ -347,9 +370,16 @@ ROOMS: tuple[Room, ...] = (
             "java": "sumArray",
         },
         tests=(
-            TestCase(args=[[4, 6, 8]], expected=18),
-            TestCase(args=[[-2, 3, 5]], expected=6),
+            TestCase(args=[[4, 6, 8]], expected=18, is_sample=True),
+            TestCase(args=[[-2, 3, 5]], expected=6, is_sample=True),
             TestCase(args=[[11]], expected=11),
+            TestCase(args=[[]], expected=0),
+            TestCase(args=[[0]], expected=0),
+            TestCase(args=[[1, 1, 1, 1]], expected=4),
+            TestCase(args=[[-5, -4]], expected=-9),
+            TestCase(args=[[100, 200]], expected=300),
+            TestCase(args=[[3, -3, 1]], expected=1),
+            TestCase(args=[[1, 2, 3, 4]], expected=10),
         ),
         hints=(
             "The bug is in the for loop line.",
@@ -417,11 +447,18 @@ ROOMS: tuple[Room, ...] = (
         },
         tests=(
             TestCase(
-                args=[_caesar_encode(_SETTINGS.final_word, 5), 5],
-                expected=_SETTINGS.final_word,
+                args=["KHOOR", 3],
+                expected="HELLO",
+                is_sample=True,
             ),
-            TestCase(args=["LIPPS", 4], expected="HELLO"),
-            TestCase(args=["BCD", 1], expected="ABC"),
+            TestCase(args=["BCD", 1], expected="ABC", is_sample=True),
+            TestCase(args=["ZRUOG", 3], expected="WORLD"),
+            TestCase(args=["A", 1], expected="Z"),
+            TestCase(args=["XYZ", 3], expected="UVW"),
+            TestCase(args=["A", 25], expected="B"),
+            TestCase(args=["", 3], expected=""),
+            TestCase(args=["MNBVC", 0], expected="MNBVC"),
+            TestCase(args=["FGHIJ", 5], expected="ABCDE"),
         ),
         hints=(
             "Use charCodeAt and String.fromCharCode in JS, or ord/chr in Python. 'A' is 65.",

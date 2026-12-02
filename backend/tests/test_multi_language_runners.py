@@ -38,6 +38,30 @@ def test_python_runner_wrong_answer():
     assert result.passed == 0
 
 
+def test_sample_output_is_visible_but_hidden_test_details_are_not():
+    room = get_room("stack")
+    result = code_runner.run_tests("def eval_postfix(tokens): return 9999", room, language="python")
+
+    sample, hidden = result.tests[0], result.tests[2]
+    assert sample.input == room.tests[0].args
+    assert sample.expected == room.tests[0].expected
+    assert sample.actual == 9999
+    assert hidden.input is None
+    assert hidden.expected is None
+    assert hidden.actual is None
+    assert hidden.got is None
+    assert hidden.error is None
+
+
+def test_each_room_has_sample_and_hidden_test_coverage():
+    from app.content.rooms import ROOMS
+
+    for room in ROOMS:
+        assert 8 <= len(room.tests) <= 12
+        assert all(test.is_sample for test in room.tests[:2])
+        assert all(not test.is_sample for test in room.tests[2:])
+
+
 def test_python_runner_syntax_error():
     room = get_room("stack")
     code = "def eval_postfix(tokens): return 0 +"

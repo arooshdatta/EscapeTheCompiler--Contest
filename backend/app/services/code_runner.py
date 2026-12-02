@@ -23,7 +23,13 @@ def compare_results(room: Room, results: list[dict]) -> RunResult:
 
         if not raw.get("ok"):
             cases.append(
-                CaseResult(index=index, passed=False, error=_short(raw.get("error", "Failed.")))
+                CaseResult(
+                    index=index,
+                    passed=False,
+                    error=_short(raw.get("error", "Failed.")) if test.is_sample else None,
+                    input=test.args if test.is_sample else None,
+                    expected=test.expected if test.is_sample else None,
+                )
             )
             continue
 
@@ -46,7 +52,14 @@ def compare_results(room: Room, results: list[dict]) -> RunResult:
         if ok:
             passed += 1
         cases.append(
-            CaseResult(index=index, passed=ok, got=None if ok else _short(got_text))
+            CaseResult(
+                index=index,
+                passed=ok,
+                got=None if ok or not test.is_sample else _short(got_text),
+                input=test.args if test.is_sample else None,
+                expected=test.expected if test.is_sample else None,
+                actual=got_value if test.is_sample else None,
+            )
         )
 
     return RunResult(tests=cases, passed=passed, total=len(room.tests))

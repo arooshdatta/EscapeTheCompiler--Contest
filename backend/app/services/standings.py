@@ -79,9 +79,16 @@ def build_leaderboard(
 
     entries.sort(key=sort_key)
 
-    rows = [
-        LeaderboardRow(
-            rank=index + 1,
+    rows = []
+    last_tie_key = None
+    rank = 0
+    for index, (summary, team) in enumerate(entries):
+        tie_key = (summary.score, team.finished_at is not None)
+        if tie_key != last_tie_key:
+            rank = index + 1
+            last_tie_key = tie_key
+        rows.append(LeaderboardRow(
+            rank=rank,
             team_id=summary.id,
             code=summary.code,
             name=summary.name,
@@ -93,9 +100,7 @@ def build_leaderboard(
             score=summary.score,
             elapsed_seconds=summary.elapsed_seconds,
             finished_at=team.finished_at,
-        )
-        for index, (summary, team) in enumerate(entries)
-    ]
+        ))
 
     return LeaderboardOut(
         updated_at=now,

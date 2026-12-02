@@ -144,6 +144,9 @@ class CaseOut(BaseModel):
     passed: bool
     got: str | None = None
     error: str | None = None
+    input: object | None = None
+    expected: object | None = None
+    actual: object | None = None
 
 
 class RunOut(BaseModel):

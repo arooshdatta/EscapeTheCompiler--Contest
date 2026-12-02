@@ -94,13 +94,25 @@ export function TestResults({ result, className }: TestResultsProps) {
             {/* Error or got detail */}
             {!testCase.passed && (
               <div className="font-mono text-xs sm:text-right">
-                {testCase.error ? (
+                {testCase.input !== undefined && testCase.input !== null ? (
+                  <div className="space-y-1 text-left sm:text-right">
+                    <div className="text-muted">Input: <code>{JSON.stringify(testCase.input)}</code></div>
+                    <div className="text-muted">Expected: <code>{JSON.stringify(testCase.expected)}</code></div>
+                    <div className="text-muted">Actual: <code className="text-danger">{JSON.stringify(testCase.actual)}</code></div>
+                    {testCase.error && <div className="text-danger">{testCase.error}</div>}
+                  </div>
+                ) : testCase.error ? (
                   <span className="text-danger">{testCase.error}</span>
                 ) : testCase.got !== null ? (
                   <span className="text-muted">
                     Output: <code className="text-danger">{testCase.got}</code>
                   </span>
                 ) : null}
+              </div>
+            )}
+            {testCase.passed && testCase.input !== undefined && testCase.input !== null && (
+              <div className="font-mono text-xs text-muted sm:text-right">
+                Input: <code>{JSON.stringify(testCase.input)}</code> · Expected: <code>{JSON.stringify(testCase.expected)}</code> · Actual: <code>{JSON.stringify(testCase.actual)}</code>
               </div>
             )}
           </div>

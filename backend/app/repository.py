@@ -7,14 +7,55 @@ run the whole game against an in-memory implementation.
 Read this file top to bottom and you know exactly what the app stores.
 """
 
+import copy
+import threading
+import time
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Callable, Protocol
 
 from supabase import Client, create_client
 
 from app.clock import from_iso, to_iso, utcnow
 from app.config import Settings
 from app.models import Event, Progress, Submission, Team
+
+READ_CACHE_TTL_SECONDS = 3
+_read_cache: dict[tuple[int, str, str], tuple[float, Any]] = {}
+_read_cache_versions: dict[int, int] = {}
+_read_cache_lock = threading.RLock()
+
+
+def cached_read(repo: object, namespace: str, key: str, loader: Callable[[], Any]) -> Any:
+    """Cache read results briefly per repository instance and cache key."""
+    repo_id = id(repo)
+    cache_key = (repo_id, namespace, key)
+    now = time.monotonic()
+    with _read_cache_lock:
+        version = _read_cache_versions.get(repo_id, 0)
+        cached = _read_cache.get(cache_key)
+        if cached and cached[0] > now:
+            return copy.deepcopy(cached[1])
+
+    result = loader()
+    with _read_cache_lock:
+        if version == _read_cache_versions.get(repo_id, 0):
+            _read_cache[cache_key] = (
+                time.monotonic() + READ_CACHE_TTL_SECONDS,
+                copy.deepcopy(result),
+            )
+        for expired_key, (expires_at, _) in list(_read_cache.items()):
+            if expires_at <= now:
+                _read_cache.pop(expired_key, None)
+    return copy.deepcopy(result)
+
+
+def invalidate_read_cache(repo: object) -> None:
+    """Invalidate cached reads after a write to this repository."""
+    repo_id = id(repo)
+    with _read_cache_lock:
+        _read_cache_versions[repo_id] = _read_cache_versions.get(repo_id, 0) + 1
+        for key in [key for key in _read_cache if key[0] == repo_id]:
+            _read_cache.pop(key, None)
 
 
 # ── Row mapping ───────────────────────────────────────────────────────────
@@ -127,7 +168,9 @@ class Repository(Protocol):
 
     def list_progress(self, team_id: str) -> list[Progress]: ...
 
-    def list_progress_for_event(self, event_id: str) -> list[Progress]: ...
+    def list_progress_for_event(
+        self, event_id: str, teams: list[Team] | None = None
+    ) -> list[Progress]: ...
 
     def save_progress(self, progress: Progress) -> None: ...
 
@@ -217,6 +260,7 @@ class SupabaseRepository:
                 "paused_seconds": event.paused_seconds,
             }
         ).eq("id", event.id).execute()
+        invalidate_read_cache(self)
 
     def find_team(self, event_id: str, code: str) -> Team | None:
         rows = (
@@ -256,7 +300,9 @@ class SupabaseRepository:
             .execute()
             .data[0]
         )
-        return _team_from_row(row)
+        team = _team_from_row(row)
+        invalidate_read_cache(self)
+        return team
 
     def save_team(self, team: Team) -> None:
         self.client.table("teams").update(
@@ -272,17 +318,26 @@ class SupabaseRepository:
                 "locked_until": to_iso(team.locked_until),
             }
         ).eq("id", team.id).execute()
+        invalidate_read_cache(self)
 
     def list_teams(self, event_id: str) -> list[Team]:
-        rows = (
-            self.client.table("teams").select("*").eq("event_id", event_id).execute().data
-        )
-        return [_team_from_row(row) for row in rows]
+        def load() -> list[Team]:
+            rows = (
+                self.client.table("teams")
+                .select("*")
+                .eq("event_id", event_id)
+                .execute()
+                .data
+            )
+            return [_team_from_row(row) for row in rows]
+
+        return cached_read(self, "teams", event_id, load)
 
     def delete_team(self, team_id: str) -> None:
         self.delete_progress(team_id)
         self.client.table("submissions").delete().eq("team_id", team_id).execute()
         self.client.table("teams").delete().eq("id", team_id).execute()
+        invalidate_read_cache(self)
 
     def get_progress(self, team_id: str, room_id: str) -> Progress | None:
         rows = (
@@ -302,14 +357,16 @@ class SupabaseRepository:
         )
         return [_progress_from_row(row) for row in rows]
 
-    def list_progress_for_event(self, event_id: str) -> list[Progress]:
-        teams = self.list_teams(event_id)
-        if not teams:
+    def list_progress_for_event(
+        self, event_id: str, teams: list[Team] | None = None
+    ) -> list[Progress]:
+        selected_teams = teams if teams is not None else self.list_teams(event_id)
+        if not selected_teams:
             return []
         rows = (
             self.client.table("room_progress")
             .select("*")
-            .in_("team_id", [team.id for team in teams])
+            .in_("team_id", [team.id for team in selected_teams])
             .execute()
             .data
         )
@@ -327,6 +384,7 @@ class SupabaseRepository:
             },
             on_conflict="team_id,room_id",
         ).execute()
+        invalidate_read_cache(self)
 
     def claim_hint(self, team_id: str, room_id: str, old_value: int) -> bool:
         rows = (
@@ -341,7 +399,10 @@ class SupabaseRepository:
             .execute()
             .data
         )
-        return bool(rows)
+        changed = bool(rows)
+        if changed:
+            invalidate_read_cache(self)
+        return changed
 
     def claim_solve(
         self, team_id: str, room_id: str, old_hints_used: int, solved_at: datetime
@@ -358,13 +419,18 @@ class SupabaseRepository:
             .execute()
             .data
         )
-        return bool(rows)
+        changed = bool(rows)
+        if changed:
+            invalidate_read_cache(self)
+        return changed
 
     def delete_progress(self, team_id: str) -> None:
         self.client.table("room_progress").delete().eq("team_id", team_id).execute()
+        invalidate_read_cache(self)
 
     def delete_submissions(self, team_id: str) -> None:
         self.client.table("submissions").delete().eq("team_id", team_id).execute()
+        invalidate_read_cache(self)
 
     def claim_final_attempt(
         self, team_id: str, expected_attempts: int, attempted_at: datetime

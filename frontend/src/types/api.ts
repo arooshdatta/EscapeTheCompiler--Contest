@@ -67,6 +67,9 @@ export interface CaseResult {
   passed: boolean;
   got: string | null;
   error: string | null;
+  input?: unknown | null;
+  expected?: unknown | null;
+  actual?: unknown | null;
 }
 
 export interface RunResult {

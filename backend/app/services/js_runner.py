@@ -37,6 +37,9 @@ class CaseResult:
     passed: bool
     got: str | None = None
     error: str | None = None
+    input: object | None = None
+    expected: object | None = None
+    actual: object | None = None
 
 
 @dataclass
@@ -83,8 +86,14 @@ def run_tests(code: str, room: Room, node_binary: str = "node") -> RunResult:
     except subprocess.TimeoutExpired:
         message = "Your code took too long and was stopped (timeout)."
         cases = [
-            CaseResult(index=index, passed=False, error=message)
-            for index, _ in enumerate(room.tests)
+            CaseResult(
+                index=index,
+                passed=False,
+                error=message if test.is_sample else None,
+                input=test.args if test.is_sample else None,
+                expected=test.expected if test.is_sample else None,
+            )
+            for index, test in enumerate(room.tests)
         ]
         return RunResult(tests=cases, passed=0, total=len(room.tests), fatal=message)
 
@@ -111,7 +120,13 @@ def _compare(room: Room, results: list[dict]) -> RunResult:
 
         if not raw.get("ok"):
             cases.append(
-                CaseResult(index=index, passed=False, error=_short(raw.get("error", "Failed.")))
+                CaseResult(
+                    index=index,
+                    passed=False,
+                    error=_short(raw.get("error", "Failed.")) if test.is_sample else None,
+                    input=test.args if test.is_sample else None,
+                    expected=test.expected if test.is_sample else None,
+                )
             )
             continue
 
@@ -120,7 +135,13 @@ def _compare(room: Room, results: list[dict]) -> RunResult:
             got_value = json.loads(got_text)
         except (TypeError, ValueError):
             cases.append(
-                CaseResult(index=index, passed=False, error="Your function returned something unreadable.")
+                CaseResult(
+                    index=index,
+                    passed=False,
+                    error=("Your function returned something unreadable." if test.is_sample else None),
+                    input=test.args if test.is_sample else None,
+                    expected=test.expected if test.is_sample else None,
+                )
             )
             continue
 
@@ -128,7 +149,14 @@ def _compare(room: Room, results: list[dict]) -> RunResult:
         if ok:
             passed += 1
         cases.append(
-            CaseResult(index=index, passed=ok, got=None if ok else _short(got_text))
+            CaseResult(
+                index=index,
+                passed=ok,
+                got=None if ok or not test.is_sample else _short(got_text),
+                input=test.args if test.is_sample else None,
+                expected=test.expected if test.is_sample else None,
+                actual=got_value if test.is_sample else None,
+            )
         )
 
     return RunResult(tests=cases, passed=passed, total=len(room.tests))

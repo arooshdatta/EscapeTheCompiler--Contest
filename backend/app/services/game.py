@@ -370,6 +370,14 @@ def _claim_final_attempt(repo: Repository, team: Team, now: datetime) -> None:
 
 def _cases_out(result: RunResult) -> list[CaseOut]:
     return [
-        CaseOut(index=case.index, passed=case.passed, got=case.got, error=case.error)
+        CaseOut(
+            index=case.index,
+            passed=case.passed,
+            got=case.got,
+            error=case.error,
+            input=case.input,
+            expected=case.expected,
+            actual=case.actual,
+        )
         for case in result.tests
     ]

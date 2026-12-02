@@ -14,7 +14,7 @@ from app.clock import utcnow
 from app.config import get_settings
 from app.content.rooms import ROOMS
 from app.models import Event, Progress, Submission, Team
-from app.repository import UniqueViolation
+from app.repository import UniqueViolation, cached_read, invalidate_read_cache
 from app.security import hash_passcode
 
 TEAM_NAMES = [
@@ -78,6 +78,7 @@ class MemoryRepository:
     def save_event(self, event: Event) -> None:
         with self._lock:
             self.events[event.id] = replace(event)
+        invalidate_read_cache(self)
 
     # teams
     def find_team(self, event_id: str, code: str) -> Team | None:
@@ -116,7 +117,9 @@ class MemoryRepository:
                 created_at=utcnow(),
             )
             self.teams[team.id] = team
-            return replace(team)
+            result = replace(team)
+        invalidate_read_cache(self)
+        return result
 
     def save_team(self, team: Team) -> None:
         with self._lock:
@@ -128,16 +131,21 @@ class MemoryRepository:
                     final_last_attempt_at=current.final_last_attempt_at,
                 )
             self.teams[team.id] = replace(team)
+        invalidate_read_cache(self)
 
     def list_teams(self, event_id: str) -> list[Team]:
-        with self._lock:
-            return [replace(t) for t in self.teams.values() if t.event_id == event_id]
+        def load() -> list[Team]:
+            with self._lock:
+                return [replace(t) for t in self.teams.values() if t.event_id == event_id]
+
+        return cached_read(self, "teams", event_id, load)
 
     def delete_team(self, team_id: str) -> None:
         with self._lock:
             self.delete_progress(team_id)
             self.submissions = [s for s in self.submissions if s.team_id != team_id]
             self.teams.pop(team_id, None)
+        invalidate_read_cache(self)
 
     # progress
     def get_progress(self, team_id: str, room_id: str) -> Progress | None:
@@ -151,9 +159,15 @@ class MemoryRepository:
                 replace(p) for (tid, _), p in self.progress.items() if tid == team_id
             ]
 
-    def list_progress_for_event(self, event_id: str) -> list[Progress]:
+    def list_progress_for_event(
+        self, event_id: str, teams: list[Team] | None = None
+    ) -> list[Progress]:
         with self._lock:
-            team_ids = {t.id for t in self.teams.values() if t.event_id == event_id}
+            team_ids = (
+                {team.id for team in teams}
+                if teams is not None
+                else {t.id for t in self.teams.values() if t.event_id == event_id}
+            )
             return [
                 replace(p)
                 for (tid, _), p in self.progress.items()
@@ -163,6 +177,7 @@ class MemoryRepository:
     def save_progress(self, progress: Progress) -> None:
         with self._lock:
             self.progress[(progress.team_id, progress.room_id)] = replace(progress)
+        invalidate_read_cache(self)
 
     def claim_hint(self, team_id: str, room_id: str, old_value: int) -> bool:
         with self._lock:
@@ -176,7 +191,8 @@ class MemoryRepository:
             ):
                 return False
             self.progress[key] = replace(progress, hints_used=old_value + 1)
-            return True
+        invalidate_read_cache(self)
+        return True
 
     def claim_solve(
         self, team_id: str, room_id: str, old_hints_used: int, solved_at: datetime
@@ -192,16 +208,19 @@ class MemoryRepository:
             ):
                 return False
             self.progress[key] = replace(progress, solved_at=solved_at)
-            return True
+        invalidate_read_cache(self)
+        return True
 
     def delete_progress(self, team_id: str) -> None:
         with self._lock:
             for key in [k for k in self.progress if k[0] == team_id]:
                 del self.progress[key]
+        invalidate_read_cache(self)
 
     def delete_submissions(self, team_id: str) -> None:
         with self._lock:
             self.submissions = [s for s in self.submissions if s.team_id != team_id]
+        invalidate_read_cache(self)
 
     def claim_final_attempt(
         self, team_id: str, expected_attempts: int, attempted_at: datetime

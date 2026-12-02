@@ -17,7 +17,7 @@ export function useLeaderboard() {
   return useQuery({
     queryKey: ["leaderboard"],
     queryFn: api.leaderboard,
-    refetchInterval: 5_000,
+    refetchInterval: 10_000,
   });
 }
 
