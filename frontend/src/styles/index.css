@@ -11,6 +11,7 @@
   --color-elevated: #12151c;
   --color-inset: #090b10;
   --color-line: #1f232c;
+  --color-line-dim: #151820;
   --color-line-strong: #2d333f;
 
   --color-ink: #edf0f5;
@@ -18,6 +19,7 @@
   --color-faint: #626a7a;
 
   --color-accent: #c8f751;
+  --color-accent-ink: #0a0d05;
   --color-accent-dim: #a4c840;
   --color-cyan: #6ee7f9;
   --color-violet: #8b7cf6;
