@@ -343,16 +343,9 @@ class SupabaseRepository:
 def create_repository(settings: Settings) -> Repository:
     """Creates the active database repository.
 
-    For beginner developers:
-    - If REPOSITORY=memory in .env, this creates a clean in-memory repository.
-    - If REPOSITORY=supabase in .env, this connects to your live Supabase database.
-    - If Supabase cannot be reached or its SQL tables are not yet created, it logs
-      a clear instruction and gracefully falls back to in-memory mode so the server
-      and frontend always run smoothly without crashing.
+    If REPOSITORY=memory, this creates an in-memory repository for development.
+    Otherwise, Supabase must be configured and reachable.
     """
-    import logging
-    logger = logging.getLogger("uvicorn.error")
-
     if settings.repository == "memory":
         from app.memory_repository import MemoryRepository, seed_demo_data
 
@@ -362,30 +355,11 @@ def create_repository(settings: Settings) -> Repository:
 
     key = settings.supabase_service_role_key
     if not settings.supabase_url or not key:
-        logger.warning(
-            "SUPABASE_URL or SUPABASE_SECRET_KEY is not set in .env. "
-            "Falling back to clean in-memory repository."
-        )
-        from app.memory_repository import MemoryRepository, seed_demo_data
-
-        repo = MemoryRepository()
-        seed_demo_data(repo)
-        return repo
+        raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured.")
 
     try:
         repo = SupabaseRepository(settings.supabase_url, key)
-        # Verify connection and that tables exist
         repo.get_active_event()
         return repo
     except Exception as exc:
-        logger.warning(
-            f"Could not connect to Supabase tables ({exc}).\n"
-            "   -> Tip: If you haven't run the SQL migration yet, open your Supabase Dashboard -> SQL Editor, "
-            "and run the queries in 'supabase/migrations/0001_init.sql'.\n"
-            "   -> Falling back to clean in-memory repository so your app keeps working."
-        )
-        from app.memory_repository import MemoryRepository, seed_demo_data
-
-        repo = MemoryRepository()
-        seed_demo_data(repo)
-        return repo
+        raise RuntimeError("Could not connect to Supabase or verify its schema.") from exc

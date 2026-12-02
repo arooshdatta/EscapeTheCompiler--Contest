@@ -55,7 +55,7 @@ def create_app() -> FastAPI:
             event = repo.get_active_event()
             return {
                 "status": "ok",
-                "repository": settings.repository,
+                "repository": type(repo).__name__,
                 "active_event": event.slug if event else None,
                 "time": utcnow().isoformat(),
             }
