@@ -8,7 +8,7 @@ Two uses:
 
 import threading
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from app.clock import utcnow
 from app.config import get_settings
@@ -120,6 +120,13 @@ class MemoryRepository:
 
     def save_team(self, team: Team) -> None:
         with self._lock:
+            current = self.teams.get(team.id)
+            if current is not None:
+                team = replace(
+                    team,
+                    final_attempts=current.final_attempts,
+                    final_last_attempt_at=current.final_last_attempt_at,
+                )
             self.teams[team.id] = replace(team)
 
     def list_teams(self, event_id: str) -> list[Team]:
@@ -157,10 +164,62 @@ class MemoryRepository:
         with self._lock:
             self.progress[(progress.team_id, progress.room_id)] = replace(progress)
 
+    def claim_hint(self, team_id: str, room_id: str, old_value: int) -> bool:
+        with self._lock:
+            key = (team_id, room_id)
+            progress = self.progress.get(key)
+            if (
+                progress is None
+                or progress.hints_used != old_value
+                or progress.solved_at is not None
+                or progress.timed_out
+            ):
+                return False
+            self.progress[key] = replace(progress, hints_used=old_value + 1)
+            return True
+
+    def claim_solve(
+        self, team_id: str, room_id: str, old_hints_used: int, solved_at: datetime
+    ) -> bool:
+        with self._lock:
+            key = (team_id, room_id)
+            progress = self.progress.get(key)
+            if (
+                progress is None
+                or progress.hints_used != old_hints_used
+                or progress.solved_at is not None
+                or progress.timed_out
+            ):
+                return False
+            self.progress[key] = replace(progress, solved_at=solved_at)
+            return True
+
     def delete_progress(self, team_id: str) -> None:
         with self._lock:
             for key in [k for k in self.progress if k[0] == team_id]:
                 del self.progress[key]
+
+    def delete_submissions(self, team_id: str) -> None:
+        with self._lock:
+            self.submissions = [s for s in self.submissions if s.team_id != team_id]
+
+    def claim_final_attempt(
+        self, team_id: str, expected_attempts: int, attempted_at: datetime
+    ) -> bool:
+        with self._lock:
+            team = self.teams.get(team_id)
+            if team is None or team.final_attempts != expected_attempts:
+                return False
+            team.final_attempts = expected_attempts + 1
+            team.final_last_attempt_at = attempted_at
+            return True
+
+    def reset_final_attempts(self, team_id: str) -> None:
+        with self._lock:
+            team = self.teams.get(team_id)
+            if team is not None:
+                team.final_attempts = 0
+                team.final_last_attempt_at = None
 
     # submissions
     def add_submission(self, submission: Submission) -> None:

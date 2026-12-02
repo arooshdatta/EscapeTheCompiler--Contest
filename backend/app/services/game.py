@@ -29,6 +29,8 @@ from app.services.js_runner import RunResult
 
 MIN_SECONDS_BETWEEN_RUNS = 1.5
 MAX_SUBMISSIONS_PER_ROOM = 100
+FINAL_LOCK_COOLDOWN_SECONDS = 3
+MAX_FINAL_ATTEMPTS = 20
 
 
 # ── Shared helpers ────────────────────────────────────────────────────────
@@ -135,6 +137,7 @@ def _room_state(
         room_deadline=timers.room_deadline(progress, event),
         hints_used=hints_used,
         hints_available=max(0, len(room.hints) - hints_used),
+        hints=room.hints[:hints_used],
         code_piece=room.code_piece if revealed else None,
     )
 
@@ -236,8 +239,17 @@ async def run_code(
     )
 
     if result.all_passed:
-        existing.solved_at = utcnow()
-        repo.save_progress(existing)
+        for _ in range(len(room.hints) + 2):
+            current = repo.get_progress(team.id, room.id)
+            if current is None or current.solved_at is not None:
+                break
+            solved_at = utcnow()
+            if repo.claim_solve(team.id, room.id, current.hints_used, solved_at):
+                current.solved_at = solved_at
+                break
+        latest = repo.get_progress(team.id, room.id)
+        if latest is not None:
+            progress[room.id] = latest
 
     state = build_state(team, _event_for(repo, team), progress, utcnow())
     return RunOut(
@@ -269,15 +281,19 @@ def take_hint(repo: Repository, team: Team, room_id: str) -> HintOut:
     if existing.hints_used >= len(room.hints):
         raise ApiError("no_hints_left", "There are no hints left for this room.", status=409)
 
-    hint = room.hints[existing.hints_used]
-    existing.hints_used += 1
-    repo.save_progress(existing)
+    hint_index = existing.hints_used
+    if not repo.claim_hint(team.id, room.id, hint_index):
+        raise ApiError("hint_conflict", "Another teammate changed the room. Please try again.", status=409)
+    hint = room.hints[hint_index]
+    progress[room.id] = repo.get_progress(team.id, room.id) or existing
+
+    current_progress = progress[room.id]
 
     state = build_state(team, event, progress, utcnow())
     return HintOut(
         hint=hint,
-        hints_used=existing.hints_used,
-        hints_available=max(0, len(room.hints) - existing.hints_used),
+        hints_used=current_progress.hints_used,
+        hints_available=max(0, len(room.hints) - current_progress.hints_used),
         state=state,
     )
 
@@ -294,13 +310,14 @@ def submit_final(repo: Repository, team: Team, code: str, word: str) -> FinalOut
             status=409,
         )
 
-    team.final_attempts += 1
+    _claim_final_attempt(repo, team, now)
     settings = get_settings()
     solved = (
         code.strip() == settings.final_code
         and word.strip().upper() == settings.final_word
     )
 
+    team = repo.get_team(team.id) or team
     if solved:
         team.escaped = True
         team.status = "escaped"
@@ -332,6 +349,23 @@ def _enforce_rate_limit(repo: Repository, team: Team, room_id: str, now: datetim
             "You have run this room too many times. Ask an organizer for help.",
             status=429,
         )
+
+
+def _claim_final_attempt(repo: Repository, team: Team, now: datetime) -> None:
+    for _ in range(3):
+        current = repo.get_team(team.id)
+        if current is None:
+            raise ApiError("not_found", "That team does not exist.", status=404)
+        if current.final_attempts >= MAX_FINAL_ATTEMPTS:
+            raise ApiError("final_attempts_exhausted", "No final lock attempts remain.", status=429)
+        if (
+            current.final_last_attempt_at is not None
+            and (now - current.final_last_attempt_at).total_seconds() < FINAL_LOCK_COOLDOWN_SECONDS
+        ):
+            raise ApiError("too_fast", "Wait 3 seconds between final lock attempts.", status=429)
+        if repo.claim_final_attempt(team.id, current.final_attempts, now):
+            return
+    raise ApiError("too_fast", "Wait 3 seconds between final lock attempts.", status=429)
 
 
 def _cases_out(result: RunResult) -> list[CaseOut]:

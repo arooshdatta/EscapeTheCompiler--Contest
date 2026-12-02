@@ -40,7 +40,6 @@ export function PlayPage() {
   const [activeRoomId, setActiveRoomId] = useState<string>("stack");
   const [activeLanguage, setActiveLanguage] = useState<SupportedLanguage>("javascript");
   const [editorCodes, setEditorCodes] = useState<Record<string, string>>({});
-  const [roomHints, setRoomHints] = useState<Record<string, string[]>>({});
   const [isOpeningRoom, setIsOpeningRoom] = useState(false);
   const [isTakingHint, setIsTakingHint] = useState(false);
   const [isFinalLockOpen, setIsFinalLockOpen] = useState(false);
@@ -58,15 +57,13 @@ export function PlayPage() {
     );
   }, [gameState, activeRoomId]);
 
-  // Load drafts and hints from localStorage on mount / team change
+  // Load editor drafts from localStorage on mount / team change
   useEffect(() => {
     if (!team) return;
     try {
       const storedCodes = localStorage.getItem(`etc.drafts.${team.id}`);
       if (storedCodes) setEditorCodes(JSON.parse(storedCodes));
 
-      const storedHints = localStorage.getItem(`etc.hints.${team.id}`);
-      if (storedHints) setRoomHints(JSON.parse(storedHints));
     } catch {
       // Ignore parse errors
     }
@@ -143,18 +140,6 @@ export function PlayPage() {
     try {
       const res = await api.hint(token, activeRoom.id);
       queryClient.setQueryData(["game-state", token], res.state);
-
-      setRoomHints((prev) => {
-        const currentHints = prev[activeRoom.id] ?? [];
-        const nextHints = [...currentHints, res.hint];
-        const nextObj = { ...prev, [activeRoom.id]: nextHints };
-        try {
-          localStorage.setItem(`etc.hints.${team.id}`, JSON.stringify(nextObj));
-        } catch {
-          // Local storage
-        }
-        return nextObj;
-      });
 
       toast.info("Hint revealed (-20 pts):", { description: res.hint });
     } catch (err) {
@@ -269,7 +254,7 @@ export function PlayPage() {
   const currentCode =
     (activeRoom && (editorCodes[draftKey] ?? (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined))) ??
     getStarterCode(activeRoom, activeLanguage);
-  const currentHints = (activeRoom && roomHints[activeRoom.id]) ?? [];
+  const currentHints = activeRoom?.hints ?? [];
   const isRoomInteractive = activeRoom?.status === "open";
 
   return (

@@ -39,6 +39,7 @@ class Team:
     escaped: bool = False
     status: str = "racing"  # racing | escaped | expired
     final_attempts: int = 0
+    final_last_attempt_at: datetime | None = None
     created_at: datetime | None = None
     failed_logins: int = 0
     locked_until: datetime | None = None

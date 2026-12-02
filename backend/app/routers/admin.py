@@ -38,12 +38,15 @@ def _active_event(repo: Repository) -> Event:
 
 def _reset_team(repo: Repository, team: Team) -> Team:
     repo.delete_progress(team.id)
+    repo.delete_submissions(team.id)
     team.started_at = None
     team.finished_at = None
     team.escaped = False
     team.status = "racing"
     team.final_attempts = 0
+    team.final_last_attempt_at = None
     repo.save_team(team)
+    repo.reset_final_attempts(team.id)
     return team
 
 

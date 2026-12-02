@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from app.clock import utcnow
 from app.config import get_settings
-from app.models import Progress
+from app.models import Progress, Submission
 from app.security import verify_passcode
 from conftest import PASSCODE, TEAM_PIN
 
@@ -257,7 +257,7 @@ def test_organizer_can_start_pause_and_resume_event(client, repo, organizer_auth
     assert resumed.json()["paused_at"] is None
 
 
-def test_full_run_solves_every_room_and_escapes(client, auth):
+def test_full_run_solves_every_room_and_escapes(client, auth, repo):
     headers = auth()
 
     state = client.get("/api/game/state", headers=headers).json()
@@ -282,12 +282,30 @@ def test_full_run_solves_every_room_and_escapes(client, auth):
     assert state["can_escape"] is True
     # 5 rooms x (100 solved + 30 speed) and no escape bonus yet
     assert state["score"]["total"] == 650
+    assert all(row.language == "javascript" for row in repo.list_submissions(limit=100))
+
+    team = repo.find_team(repo.get_active_event().id, auth.team_code)
+    for expected_attempts in range(20):
+        assert repo.claim_final_attempt(team.id, expected_attempts, utcnow())
+    exhausted = client.post(
+        "/api/game/final", json={"code": "0000", "word": "NOPE"}, headers=headers
+    )
+    assert exhausted.status_code == 429
+    assert exhausted.json()["code"] == "final_attempts_exhausted"
+    repo.reset_final_attempts(team.id)
 
     wrong = client.post(
         "/api/game/final", json={"code": "0000", "word": "NOPE"}, headers=headers
     )
     assert wrong.status_code == 400
     assert wrong.json()["code"] == "bad_final"
+
+    cooldown = client.post(
+        "/api/game/final", json={"code": "0000", "word": "NOPE"}, headers=headers
+    )
+    assert cooldown.status_code == 429
+    assert cooldown.json()["code"] == "too_fast"
+    repo.teams[team.id].final_last_attempt_at = utcnow() - timedelta(seconds=3)
 
     final = client.post(
         "/api/game/final",
@@ -314,6 +332,7 @@ def test_hint_reduces_score_and_is_limited(client, auth):
     assert body["hints_used"] == 1
     assert body["hints_available"] == 2
     assert body["hint"]
+    assert body["state"]["rooms"][0]["hints"] == [body["hint"]]
 
     for _ in range(2):
         assert client.post("/api/game/rooms/stack/hint", headers=headers).status_code == 200
@@ -321,6 +340,19 @@ def test_hint_reduces_score_and_is_limited(client, auth):
     exhausted = client.post("/api/game/rooms/stack/hint", headers=headers)
     assert exhausted.status_code == 409
     assert exhausted.json()["code"] == "no_hints_left"
+
+
+def test_hint_and_solve_claims_use_compare_and_set(repo, auth):
+    auth()
+    team = repo.find_team(repo.get_active_event().id, auth.team_code)
+    progress = Progress(team_id=team.id, room_id="stack", opened_at=utcnow())
+    repo.save_progress(progress)
+
+    assert repo.claim_hint(team.id, "stack", old_value=0)
+    assert not repo.claim_hint(team.id, "stack", old_value=0)
+    assert not repo.claim_solve(team.id, "stack", old_hints_used=0, solved_at=utcnow())
+    assert repo.claim_solve(team.id, "stack", old_hints_used=1, solved_at=utcnow())
+    assert not repo.claim_solve(team.id, "stack", old_hints_used=1, solved_at=utcnow())
 
 
 def test_run_rate_limit(client, auth):
@@ -405,8 +437,22 @@ def test_organizer_can_create_and_reset_teams(client, organizer_auth, repo):
         "/api/admin/teams", headers=organizer_auth
     ).json()[0]
 
+    repo.add_submission(
+        Submission(
+            team_id=created_team.id,
+            room_id="stack",
+            code="pass",
+            passed=False,
+            tests_passed=0,
+            tests_total=1,
+            language="python",
+        )
+    )
+    assert repo.list_submissions(limit=1)[0].language == "python"
+
     reset = client.post("/api/admin/event/reset", headers=organizer_auth)
     assert reset.status_code == 200
+    assert repo.count_submissions(created_team.id, "stack") == 0
 
     board = client.get("/api/leaderboard").json()
     assert all(row["score"] == 0 for row in board["rows"])

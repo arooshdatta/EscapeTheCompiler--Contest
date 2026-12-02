@@ -51,6 +51,7 @@ def _team_from_row(row: dict) -> Team:
         escaped=bool(row.get("escaped")),
         status=row.get("status") or "racing",
         final_attempts=row.get("final_attempts") or 0,
+        final_last_attempt_at=from_iso(row.get("final_last_attempt_at")),
         created_at=from_iso(row.get("created_at")),
         failed_logins=row.get("failed_logins") or 0,
         locked_until=from_iso(row.get("locked_until")),
@@ -78,6 +79,7 @@ def _submission_from_row(row: dict) -> Submission:
         tests_passed=row["tests_passed"],
         tests_total=row["tests_total"],
         error=row.get("error"),
+        language=row.get("language", "javascript"),
         created_at=from_iso(row.get("created_at")),
     )
 
@@ -129,7 +131,21 @@ class Repository(Protocol):
 
     def save_progress(self, progress: Progress) -> None: ...
 
+    def claim_hint(self, team_id: str, room_id: str, old_value: int) -> bool: ...
+
+    def claim_solve(
+        self, team_id: str, room_id: str, old_hints_used: int, solved_at: datetime
+    ) -> bool: ...
+
     def delete_progress(self, team_id: str) -> None: ...
+
+    def delete_submissions(self, team_id: str) -> None: ...
+
+    def claim_final_attempt(
+        self, team_id: str, expected_attempts: int, attempted_at: datetime
+    ) -> bool: ...
+
+    def reset_final_attempts(self, team_id: str) -> None: ...
 
     def add_submission(self, submission: Submission) -> None: ...
 
@@ -252,7 +268,6 @@ class SupabaseRepository:
                 "finished_at": to_iso(team.finished_at),
                 "escaped": team.escaped,
                 "status": team.status,
-                "final_attempts": team.final_attempts,
                 "failed_logins": team.failed_logins,
                 "locked_until": to_iso(team.locked_until),
             }
@@ -313,8 +328,67 @@ class SupabaseRepository:
             on_conflict="team_id,room_id",
         ).execute()
 
+    def claim_hint(self, team_id: str, room_id: str, old_value: int) -> bool:
+        rows = (
+            self.client.table("room_progress")
+            .update({"hints_used": old_value + 1})
+            .eq("team_id", team_id)
+            .eq("room_id", room_id)
+            .eq("hints_used", old_value)
+            .is_("solved_at", "null")
+            .eq("timed_out", False)
+            .select("team_id")
+            .execute()
+            .data
+        )
+        return bool(rows)
+
+    def claim_solve(
+        self, team_id: str, room_id: str, old_hints_used: int, solved_at: datetime
+    ) -> bool:
+        rows = (
+            self.client.table("room_progress")
+            .update({"solved_at": to_iso(solved_at)})
+            .eq("team_id", team_id)
+            .eq("room_id", room_id)
+            .eq("hints_used", old_hints_used)
+            .is_("solved_at", "null")
+            .eq("timed_out", False)
+            .select("team_id")
+            .execute()
+            .data
+        )
+        return bool(rows)
+
     def delete_progress(self, team_id: str) -> None:
         self.client.table("room_progress").delete().eq("team_id", team_id).execute()
+
+    def delete_submissions(self, team_id: str) -> None:
+        self.client.table("submissions").delete().eq("team_id", team_id).execute()
+
+    def claim_final_attempt(
+        self, team_id: str, expected_attempts: int, attempted_at: datetime
+    ) -> bool:
+        rows = (
+            self.client.table("teams")
+            .update(
+                {
+                    "final_attempts": expected_attempts + 1,
+                    "final_last_attempt_at": to_iso(attempted_at),
+                }
+            )
+            .eq("id", team_id)
+            .eq("final_attempts", expected_attempts)
+            .select("id")
+            .execute()
+            .data
+        )
+        return bool(rows)
+
+    def reset_final_attempts(self, team_id: str) -> None:
+        self.client.table("teams").update(
+            {"final_attempts": 0, "final_last_attempt_at": None}
+        ).eq("id", team_id).execute()
 
     def add_submission(self, submission: Submission) -> None:
         self.client.table("submissions").insert(
@@ -326,6 +400,7 @@ class SupabaseRepository:
                 "tests_passed": submission.tests_passed,
                 "tests_total": submission.tests_total,
                 "error": submission.error,
+                "language": submission.language,
             }
         ).execute()
 

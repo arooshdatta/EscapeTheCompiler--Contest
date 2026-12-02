@@ -103,6 +103,7 @@ class RoomState(RoomPublic):
     room_deadline: datetime | None
     hints_used: int
     hints_available: int
+    hints: list[str]
     code_piece: str | None
 
 

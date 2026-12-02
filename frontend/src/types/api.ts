@@ -31,6 +31,7 @@ export interface RoomState extends RoomPublic {
   room_deadline: string | null;
   hints_used: number;
   hints_available: number;
+  hints: string[];
   code_piece: string | null;
 }
 
