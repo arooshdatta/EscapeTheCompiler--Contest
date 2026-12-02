@@ -29,6 +29,18 @@ function getStarterCode(room: RoomState | undefined, lang: SupportedLanguage): s
   return room.starter_code ?? "";
 }
 
+function getRoomLanguage(teamId: string, roomId: string): SupportedLanguage {
+  try {
+    const stored = JSON.parse(localStorage.getItem(`etc.languages.${teamId}`) ?? "{}");
+    const language = stored[roomId];
+    return ["javascript", "python", "cpp", "java"].includes(language)
+      ? language
+      : "javascript";
+  } catch {
+    return "javascript";
+  }
+}
+
 export function PlayPage() {
   const { token, team } = useAuth();
   const queryClient = useQueryClient();
@@ -81,6 +93,30 @@ export function PlayPage() {
       return { ...prev, [key]: getStarterCode(activeRoom, activeLanguage) };
     });
   }, [activeRoom, activeLanguage]);
+
+  useEffect(() => {
+    if (team && activeRoom) {
+      setActiveLanguage(getRoomLanguage(team.id, activeRoom.id));
+    }
+  }, [team?.id, activeRoom?.id]);
+
+  const handleLanguageChange = useCallback(
+    (language: SupportedLanguage) => {
+      if (team && activeRoom) {
+        try {
+          const languages = JSON.parse(localStorage.getItem(`etc.languages.${team.id}`) ?? "{}");
+          localStorage.setItem(
+            `etc.languages.${team.id}`,
+            JSON.stringify({ ...languages, [activeRoom.id]: language }),
+          );
+        } catch {
+          // Keep the selection for this page even when storage is unavailable.
+        }
+      }
+      setActiveLanguage(language);
+    },
+    [activeRoom, team],
+  );
 
   // Save drafts to localStorage
   const handleCodeChange = useCallback(
@@ -260,11 +296,7 @@ export function PlayPage() {
   return (
     <div className="flex flex-col gap-6 py-6 pb-20">
       {/* Top Game Bar */}
-      <GameHeader
-        gameState={gameState}
-        activeRoom={activeRoom}
-        onOpenFinal={() => setIsFinalLockOpen(true)}
-      />
+      <GameHeader gameState={gameState} />
 
       {/* Mobile Tab Switcher */}
       <div className="lg:hidden">
@@ -289,12 +321,8 @@ export function PlayPage() {
       {/* Main Layout Grid */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[320px_1fr]">
         {/* Left Column: Room Rail & Vault */}
-        <aside
-          className={`flex flex-col gap-5 ${
-            mobileTab === "rooms" || mobileTab === "vault" ? "block" : "hidden lg:flex"
-          }`}
-        >
-          {(mobileTab === "rooms" || window.innerWidth >= 1024) && (
+        <aside className="flex flex-col gap-5">
+          <div className={mobileTab === "rooms" ? "block" : "hidden lg:block"}>
             <RoomRail
               rooms={gameState.rooms}
               activeRoomId={activeRoom?.id ?? "stack"}
@@ -303,51 +331,44 @@ export function PlayPage() {
                 setMobileTab("editor");
               }}
             />
-          )}
+          </div>
 
-          {(mobileTab === "vault" || window.innerWidth >= 1024) && (
+          <div className={mobileTab === "vault" ? "block" : "hidden lg:block"}>
             <CodePieces
               rooms={gameState.rooms}
               canEscape={gameState.can_escape}
               escaped={gameState.team.escaped}
               onOpenFinalLock={() => setIsFinalLockOpen(true)}
             />
-          )}
+          </div>
         </aside>
 
         {/* Right Column: Active Room Mission, Code Editor, Actions, Test Output */}
-        <main
-          className={`flex flex-col gap-4 ${
-            mobileTab === "editor" || mobileTab === "results"
-              ? "block"
-              : "hidden lg:flex"
-          }`}
-        >
+        <main className={`${mobileTab === "editor" || mobileTab === "results" ? "flex" : "hidden"} flex-col gap-4 lg:flex`}>
           {activeRoom && (
             <>
               {/* Room Card & Prompt */}
-              {(mobileTab === "editor" || window.innerWidth >= 1024) && (
+              <div className={mobileTab === "editor" ? "block" : "hidden lg:block"}>
                 <RoomCard
                   room={activeRoom}
                   serverTime={gameState.server_time}
                   onOpenRoom={handleOpenRoom}
                   isOpening={isOpeningRoom}
                 />
-              )}
+              </div>
 
               {/* Editor & Controls */}
               {activeRoom.status !== "unopened" && (
                 <>
-                  {(mobileTab === "editor" || window.innerWidth >= 1024) && (
-                    <>
+                  <div className={mobileTab === "editor" ? "contents" : "hidden lg:contents"}>
                       <CodeEditor
                         value={currentCode}
                         onChange={handleCodeChange}
                         onRun={handleRunCode}
                         readOnly={!isRoomInteractive}
-                        height="360px"
+                        height="min(60vh, 520px)"
                         language={activeLanguage}
-                        onLanguageChange={setActiveLanguage}
+                        onLanguageChange={handleLanguageChange}
                       />
 
                       <RunBar
@@ -361,21 +382,18 @@ export function PlayPage() {
                         isTakingHint={isTakingHint}
                         onResetStarter={handleResetStarter}
                         disabled={!isRoomInteractive}
-                        language={activeLanguage}
-                        onLanguageChange={setActiveLanguage}
                       />
-                    </>
-                  )}
+                  </div>
 
                   {/* Test Results Output */}
-                  {(mobileTab === "results" || window.innerWidth >= 1024) && (
+                  <div className={mobileTab === "results" ? "block" : "hidden lg:block"}>
                     <TestResults result={result} />
-                  )}
+                  </div>
 
                   {/* Revealed Hints */}
-                  {(mobileTab === "editor" || mobileTab === "results") && (
+                  <div className={mobileTab === "editor" || mobileTab === "results" ? "block" : "hidden lg:block"}>
                     <HintPanel room={activeRoom} hints={currentHints} />
-                  )}
+                  </div>
                 </>
               )}
             </>

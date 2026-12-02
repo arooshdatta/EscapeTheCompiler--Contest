@@ -1,7 +1,6 @@
 import { HelpCircle, Play, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { SupportedLanguage } from "@/types/api";
 
 export interface RunBarProps {
   onRun: () => void;
@@ -14,8 +13,6 @@ export interface RunBarProps {
   isTakingHint: boolean;
   onResetStarter: () => void;
   disabled?: boolean;
-  language?: SupportedLanguage;
-  onLanguageChange?: (language: SupportedLanguage) => void;
 }
 
 export function RunBar({
@@ -29,8 +26,6 @@ export function RunBar({
   isTakingHint,
   onResetStarter,
   disabled = false,
-  language,
-  onLanguageChange,
 }: RunBarProps) {
   const cooldownSec = (cooldownMs / 1000).toFixed(1);
 
@@ -51,22 +46,6 @@ export function RunBar({
               ? `Wait (${cooldownSec}s)`
               : "Run tests"}
         </Button>
-
-        {/* Language Selector */}
-        {language && onLanguageChange && (
-          <select
-            value={language}
-            onChange={(e) => onLanguageChange(e.target.value as SupportedLanguage)}
-            disabled={disabled || isRunning}
-            aria-label="Programming language"
-            className="rounded-lg border border-line bg-elevated px-2.5 py-1.5 font-mono text-xs text-ink focus:border-accent focus:outline-none disabled:opacity-50"
-          >
-            <option value="javascript">JavaScript</option>
-            <option value="python">Python 3</option>
-            <option value="cpp">C++17</option>
-            <option value="java">Java</option>
-          </select>
-        )}
 
         {/* Hint Button */}
         <Button

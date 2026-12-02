@@ -1,19 +1,14 @@
-import { LogOut, Trophy, Zap } from "lucide-react";
+import { Trophy, Zap } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { TimerPill } from "@/components/game/TimerPill";
-import { useAuth } from "@/lib/auth";
-import type { GameState, RoomState } from "@/types/api";
+import type { GameState } from "@/types/api";
 
 export interface GameHeaderProps {
   gameState: GameState;
-  activeRoom?: RoomState;
-  onOpenFinal?: () => void;
 }
 
-export function GameHeader({ gameState, activeRoom }: GameHeaderProps) {
-  const { signOutTeam } = useAuth();
+export function GameHeader({ gameState }: GameHeaderProps) {
   const { team, score, event, server_time } = gameState;
 
   return (
@@ -22,7 +17,7 @@ export function GameHeader({ gameState, activeRoom }: GameHeaderProps) {
         {/* Team Identity */}
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 font-mono text-sm font-bold text-accent">
-            {team.code.replace("TEAM", "T")}
+            {team.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "T"}
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -57,15 +52,6 @@ export function GameHeader({ gameState, activeRoom }: GameHeaderProps) {
 
         {/* Timers & Score & Action */}
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
-          {/* Active Room Timer if opened */}
-          {activeRoom && activeRoom.status === "open" && (
-            <TimerPill
-              label={`R${activeRoom.number}`}
-              deadline={activeRoom.room_deadline}
-              serverTime={server_time}
-            />
-          )}
-
           {/* Master 90m Timer */}
           <TimerPill
             label="SYSTEM"
@@ -122,22 +108,6 @@ export function GameHeader({ gameState, activeRoom }: GameHeaderProps) {
             </div>
           </div>
 
-          {/* Logout / Exit Session */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (window.confirm("Log out of this team session on this laptop?")) {
-                signOutTeam();
-                window.location.href = "/";
-              }
-            }}
-            className="text-muted hover:text-danger"
-            title="Log out and return to landing page"
-          >
-            <LogOut size={15} />
-            <span className="hidden md:inline">Logout</span>
-          </Button>
         </div>
       </div>
     </header>

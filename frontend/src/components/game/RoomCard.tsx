@@ -30,7 +30,6 @@ export function RoomCard({
         <div>
           <div className="flex items-center gap-2">
             <span className="mono-label text-accent">ROOM 0{room.number}</span>
-            <Badge variant="cyan">{room.topic}</Badge>
             <Badge
               variant={
                 isSolved
