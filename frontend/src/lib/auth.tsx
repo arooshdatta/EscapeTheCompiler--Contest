@@ -2,12 +2,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 
-import { api } from "@/lib/api";
+import { api, setOnUnauthorized } from "@/lib/api";
 import type { AuthResponse, LoginInput, Team } from "@/types/api";
 
 const TOKEN_KEY = "etc.token";
@@ -37,11 +39,31 @@ interface AuthValue {
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
   const [team, setTeamState] = useState<Team | null>(readStoredTeam);
   const [organizerToken, setOrganizerToken] = useState<string | null>(() =>
     localStorage.getItem(ORGANIZER_KEY),
   );
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TEAM_KEY);
+      localStorage.removeItem(ORGANIZER_KEY);
+      setToken(null);
+      setTeamState(null);
+      setOrganizerToken(null);
+      navigate("/login", {
+        replace: true,
+        state: { from: location.pathname, sessionEnded: true },
+      });
+    };
+
+    setOnUnauthorized(handleUnauthorized);
+    return () => setOnUnauthorized(null);
+  }, [navigate, location.pathname]);
 
   const signInTeam = useCallback(async (input: LoginInput) => {
     const result: AuthResponse = await api.login(input);

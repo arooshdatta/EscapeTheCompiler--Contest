@@ -91,6 +91,9 @@ def test_registration_requires_team_name(client):
         json={"join_code": PASSCODE, "pin": TEAM_PIN, "members": ["Aarav"]},
     )
     assert response.status_code == 422
+    assert response.json()["code"] == "invalid_input"
+    assert response.json()["field"] == "team_name"
+    assert response.json()["message"].startswith("team_name:")
 
 
 def test_registration_generates_code_without_starting_team(client, repo):
@@ -186,6 +189,8 @@ def test_registration_rejects_non_six_digit_pin(client):
         },
     )
     assert res.status_code == 422
+    assert res.json()["code"] == "invalid_input"
+    assert res.json()["field"] == "pin"
 
 
 def test_registration_rejects_wrong_join_code(client):

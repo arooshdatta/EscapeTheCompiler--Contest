@@ -11,7 +11,13 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
 export function LoginPage() {
-  const [mode, setMode] = useState<"register" | "login">("register");
+  const location = useLocation();
+  const locationState = location.state as
+    | { from?: string; sessionEnded?: boolean }
+    | null;
+  const [mode, setMode] = useState<"register" | "login">(() =>
+    locationState?.sessionEnded ? "login" : "register",
+  );
   const [teamCode, setTeamCode] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [teamName, setTeamName] = useState("");
@@ -22,7 +28,6 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const { signInTeam } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
 
   function handleCountChange(count: number) {
     setPlayerCount(count);
@@ -73,7 +78,7 @@ export function LoginPage() {
         });
       }
       const destination =
-        (location.state as { from?: string } | null)?.from ?? "/play";
+        locationState?.from ?? "/play";
       navigate(destination, { replace: true });
     } catch (error) {
       toast.error(
@@ -129,6 +134,15 @@ export function LoginPage() {
             ? "Enter the event join code, choose a 6-digit PIN, and register 1 to 4 players."
             : "Resume your game using your Team Code and PIN."}
         </CardHint>
+
+        {locationState?.sessionEnded && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg border border-warn/30 bg-warn/10 p-3 text-sm text-warn"
+          >
+            Your session ended, please sign in again.
+          </p>
+        )}
 
         {mode === "login" && registeredTeamCode && (
           <p className="mt-4 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">

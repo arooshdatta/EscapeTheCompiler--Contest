@@ -32,7 +32,10 @@ function getStarterCode(room: RoomState | undefined, lang: SupportedLanguage): s
 export function PlayPage() {
   const { token, team } = useAuth();
   const queryClient = useQueryClient();
-  const { data: gameState, isLoading, isError, refetch } = useGameState(token);
+  const { data: gameState, error, isLoading, isError, refetch } = useGameState(token);
+  const isConnectionLost =
+    error instanceof ApiError &&
+    (error.status === 0 || (error.status >= 500 && error.status < 600));
 
   const [activeRoomId, setActiveRoomId] = useState<string>("stack");
   const [activeLanguage, setActiveLanguage] = useState<SupportedLanguage>("javascript");
@@ -236,8 +239,18 @@ export function PlayPage() {
       <div className="py-16">
         <EmptyState
           command="connect --state"
-          message="Connection to game server lost"
-          description="Could not load your team's live state. Check your connection and re-sync."
+          message={
+            isConnectionLost
+              ? "Connection to game server lost"
+              : error instanceof ApiError
+                ? error.message
+                : "Unable to load game state."
+          }
+          description={
+            isConnectionLost
+              ? "Could not load your team's live state. Check your connection and re-sync."
+              : "Review the error and try syncing again."
+          }
           action={
             <button
               type="button"
