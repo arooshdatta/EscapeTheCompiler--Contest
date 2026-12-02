@@ -293,21 +293,16 @@ def test_public_team_pages(client, auth):
     assert detail["submissions"] == 1
 
 
-def test_organizer_can_create_and_reset_teams(client):
-    token = client.post(
-        "/api/auth/organizer", json={"passcode": "ORGANIZER"}
-    ).json()["token"]
-    headers = {"Authorization": f"Bearer {token}"}
-
+def test_organizer_can_create_and_reset_teams(client, organizer_auth):
     created = client.post(
         "/api/admin/teams",
         json={"code": "team99", "name": "Late Joiners", "members": ["Zoya"]},
-        headers=headers,
+        headers=organizer_auth,
     )
     assert created.status_code == 200, created.text
     assert created.json()["code"] == "TEAM99"
 
-    reset = client.post("/api/admin/event/reset", headers=headers)
+    reset = client.post("/api/admin/event/reset", headers=organizer_auth)
     assert reset.status_code == 200
 
     board = client.get("/api/leaderboard").json()
@@ -315,21 +310,16 @@ def test_organizer_can_create_and_reset_teams(client):
     assert board["escaped_count"] == 0
 
 
-def test_organizer_can_delete_team(client):
-    token = client.post(
-        "/api/auth/organizer", json={"passcode": "ORGANIZER"}
-    ).json()["token"]
-    headers = {"Authorization": f"Bearer {token}"}
-
+def test_organizer_can_delete_team(client, organizer_auth):
     created = client.post(
         "/api/admin/teams",
         json={"code": "TO_DELETE", "name": "Temp Team", "members": ["Tester"]},
-        headers=headers,
+        headers=organizer_auth,
     )
     assert created.status_code == 200
     team_id = created.json()["id"]
 
-    delete_res = client.delete(f"/api/admin/teams/{team_id}", headers=headers)
+    delete_res = client.delete(f"/api/admin/teams/{team_id}", headers=organizer_auth)
     assert delete_res.status_code == 200
     assert delete_res.json()["ok"] is True
 

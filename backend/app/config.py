@@ -18,10 +18,15 @@ class Settings(BaseSettings):
     def model_post_init(self, __context) -> None:
         if not self.supabase_service_role_key and self.supabase_secret_key:
             self.supabase_service_role_key = self.supabase_secret_key
+        if self.repository != "memory":
+            if len(self.jwt_secret) < 32:
+                raise ValueError("JWT_SECRET must be at least 32 characters outside memory mode.")
+            if len(self.organizer_passcode) < 12:
+                raise ValueError("ORGANIZER_PASSCODE must be at least 12 characters outside memory mode.")
 
-    jwt_secret: str = "dev-only-secret-change-me"
+    jwt_secret: str = ""
     jwt_ttl_hours: int = 12
-    organizer_passcode: str = "ORGANIZER"
+    organizer_passcode: str = ""
 
     cors_origins: str = "http://localhost:5173"
 

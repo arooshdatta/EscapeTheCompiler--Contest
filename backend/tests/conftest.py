@@ -1,8 +1,9 @@
 import os
 
+ORGANIZER_PASSCODE = "test-organizer-passcode"
 os.environ["JWT_SECRET"] = "test-secret-at-least-thirty-two-bytes-long"
 os.environ["REPOSITORY"] = "memory"
-os.environ["ORGANIZER_PASSCODE"] = "ORGANIZER"
+os.environ["ORGANIZER_PASSCODE"] = ORGANIZER_PASSCODE
 
 import pytest
 from fastapi.testclient import TestClient
@@ -48,3 +49,12 @@ def auth(client):
         return {"Authorization": f"Bearer {response.json()['token']}"}
 
     return login
+
+
+@pytest.fixture
+def organizer_auth(client):
+    response = client.post(
+        "/api/auth/organizer", json={"passcode": ORGANIZER_PASSCODE}
+    )
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['token']}"}
