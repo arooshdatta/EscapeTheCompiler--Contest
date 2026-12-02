@@ -163,6 +163,11 @@ def _event_out(event: Event) -> EventOut:
     )
 
 
+@router.get("/event", response_model=EventOut)
+def get_event(repo: Repository = Depends(get_repository)) -> EventOut:
+    return _event_out(_active_event(repo))
+
+
 @router.post("/event/start", response_model=EventOut)
 def start_event(repo: Repository = Depends(get_repository)) -> EventOut:
     event = _active_event(repo)
@@ -227,6 +232,7 @@ def submissions(
                 tests_passed=submission.tests_passed,
                 tests_total=submission.tests_total,
                 error=submission.error,
+                code=submission.code,
                 language=getattr(submission, "language", "javascript"),
                 created_at=submission.created_at,
             )

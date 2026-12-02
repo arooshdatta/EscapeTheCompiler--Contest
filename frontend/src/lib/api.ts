@@ -2,6 +2,7 @@ import type {
   AdminTeamCreateInput,
   AdminTeamCreated,
   AuthResponse,
+  EventControlState,
   FinalResult,
   GameState,
   HintResult,
@@ -148,6 +149,14 @@ export const api = {
 
   adminSubmissions: (token: string) =>
     request<Submission[]>("/api/admin/submissions?limit=100", { token }),
+
+  adminEvent: (token: string) => request<EventControlState>("/api/admin/event", { token }),
+
+  adminStartEvent: (token: string) =>
+    request<EventControlState>("/api/admin/event/start", { method: "POST", token }),
+
+  adminPauseEvent: (token: string) =>
+    request<EventControlState>("/api/admin/event/pause", { method: "POST", token }),
 
   adminResetEvent: (token: string) =>
     request<{ ok: boolean }>("/api/admin/event/reset", { method: "POST", token }),

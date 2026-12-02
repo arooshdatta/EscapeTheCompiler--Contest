@@ -257,6 +257,14 @@ def test_organizer_can_start_pause_and_resume_event(client, repo, organizer_auth
     assert resumed.json()["paused_at"] is None
 
 
+def test_organizer_can_read_event_control_state(client, organizer_auth):
+    response = client.get("/api/admin/event", headers=organizer_auth)
+
+    assert response.status_code == 200
+    assert "starts_at" in response.json()
+    assert "paused_at" in response.json()
+
+
 def test_full_run_solves_every_room_and_escapes(client, auth, repo):
     headers = auth()
 

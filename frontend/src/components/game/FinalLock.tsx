@@ -18,24 +18,25 @@ export interface FinalLockProps {
   onSubmit: (code: string, word: string) => Promise<boolean>;
   isSubmitting: boolean;
   escaped: boolean;
+  error?: string | null;
 }
 
-export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped }: FinalLockProps) {
+export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped, error }: FinalLockProps) {
   const [digits, setDigits] = useState(["", "", "", ""]);
   const [word, setWord] = useState("");
+  const [validationError, setValidationError] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const code = digits.join("");
     if (code.length !== 4 || !word.trim()) {
-      toast.warning("Please enter both the 4-digit code and the reboot word.");
+      setValidationError("Enter all four digits and the decoded word.");
       return;
     }
+    setValidationError("");
     const success = await onSubmit(code, word.trim());
     if (success) {
-      toast.success("System rebooted! Your team has escaped (+50 pts)!", {
-        duration: 8000,
-      });
+      toast.success("System rebooted! Your team has escaped (+50 pts)!");
     }
   }
 
@@ -79,6 +80,7 @@ export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped }: Fi
                     onChange={(event) => {
                       const value = event.target.value.replace(/\D/g, "").slice(-1);
                       setDigits((current) => current.map((part, i) => i === index ? value : part));
+                      setValidationError("");
                       if (value && index < 3) document.getElementById(`final-code-${index + 2}`)?.focus();
                     }}
                     onKeyDown={(event) => {
@@ -99,12 +101,14 @@ export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped }: Fi
                 id="final-word"
                 placeholder="the decoded word"
                 value={word}
-                onChange={(event) => setWord(event.target.value.toUpperCase())}
+                onChange={(event) => { setWord(event.target.value.toUpperCase()); setValidationError(""); }}
                 className="h-14 w-full font-mono text-lg tracking-widest uppercase"
                 autoComplete="off"
                 required
               />
             </Field>
+            {(error || validationError) && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error || validationError}</p>}
+            {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
 
             <div className="flex items-center justify-between rounded-lg border border-line bg-inset p-3 font-mono text-xs text-muted">
               <span className="flex items-center gap-1.5 text-accent"><Terminal size={14} /> REWARD:</span>

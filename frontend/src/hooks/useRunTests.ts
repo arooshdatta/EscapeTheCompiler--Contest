@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-
 import { api, ApiError } from "@/lib/api";
 import type { RunResult } from "@/types/api";
 
@@ -11,6 +10,7 @@ export function useRunTests(token: string | null) {
   const queryClient = useQueryClient();
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState<RunResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [cooldownMs, setCooldownMs] = useState(0);
   const lastRunTimeRef = useRef<number>(0);
 
@@ -27,17 +27,18 @@ export function useRunTests(token: string | null) {
   const run = useCallback(
     async (roomId: string, code: string, language: string = "javascript") => {
       if (!token) {
-        toast.error("Not authenticated");
+        setError("You are not signed in. Please sign in again.");
         return null;
       }
 
       const now = Date.now();
       const elapsed = now - lastRunTimeRef.current;
       if (elapsed < MIN_INTERVAL_MS) {
-        toast.warning("Give it a second before running again.");
+        setError("Please wait a moment before running tests again.");
         return null;
       }
 
+      setError(null);
       setIsRunning(true);
       lastRunTimeRef.current = now;
       setCooldownMs(MIN_INTERVAL_MS);
@@ -52,19 +53,17 @@ export function useRunTests(token: string | null) {
         }
 
         if (res.fatal) {
-          toast.error("Code evaluation failed", { description: res.fatal });
+          setError(null);
         } else if (res.passed === res.total) {
           toast.success("Room Solved!", {
             description: "All test cases passed. Code piece unlocked!",
           });
-        } else {
-          toast.error(`Tests failed: ${res.passed}/${res.total} passed`);
         }
 
         return res;
       } catch (err) {
         const message = err instanceof ApiError ? err.message : "Failed to run tests.";
-        toast.error(message);
+        setError(message);
         return null;
       } finally {
         setIsRunning(false);
@@ -75,12 +74,14 @@ export function useRunTests(token: string | null) {
 
   const clearResult = useCallback(() => {
     setResult(null);
+    setError(null);
   }, []);
 
   return {
     run,
     isRunning,
     result,
+    error,
     clearResult,
     isRateLimited: cooldownMs > 0,
     cooldownMs,

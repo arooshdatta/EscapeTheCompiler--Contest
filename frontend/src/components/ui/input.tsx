@@ -3,7 +3,7 @@ import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "rea
 import { cn } from "@/lib/cn";
 
 const fieldStyles =
-  "w-full rounded-xl border border-line bg-inset px-3.5 text-sm text-ink placeholder:text-faint transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15 focus:outline-none disabled:opacity-50";
+  "w-full rounded-xl border border-line bg-inset px-3.5 text-sm text-ink placeholder:text-faint transition-colors focus:border-accent/60 focus:ring-2 focus:ring-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:opacity-50";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(fieldStyles, "h-11", className)} {...props} />;

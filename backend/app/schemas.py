@@ -256,6 +256,7 @@ class SubmissionOut(BaseModel):
     tests_passed: int
     tests_total: int
     error: str | None
+    code: str
     language: str = "javascript"
     created_at: datetime | None
 

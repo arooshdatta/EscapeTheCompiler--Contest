@@ -12,7 +12,7 @@ export function App() {
       <BrowserRouter>
         <AuthProvider>
           <AppRoutes />
-          <Toaster theme="dark" position="bottom-right" richColors />
+          <Toaster theme="dark" position="top-center" richColors duration={2500} />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

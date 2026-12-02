@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Code2, KeyRound, ListOrdered, Play } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
 
 import { CodeEditor } from "@/components/game/CodeEditor";
 import { CodePieces } from "@/components/game/CodePieces";
@@ -56,9 +57,11 @@ export function PlayPage() {
   const [isTakingHint, setIsTakingHint] = useState(false);
   const [isFinalLockOpen, setIsFinalLockOpen] = useState(false);
   const [isSubmittingFinal, setIsSubmittingFinal] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [finalError, setFinalError] = useState("");
   const [mobileTab, setMobileTab] = useState<string>("editor");
 
-  const { run, isRunning, result, clearResult, isRateLimited, cooldownMs } =
+  const { run, isRunning, result, error: runError, clearResult, isRateLimited, cooldownMs } =
     useRunTests(token);
 
   // Active room object
@@ -139,6 +142,7 @@ export function PlayPage() {
   // Open unopened room
   const handleOpenRoom = useCallback(async () => {
     if (!token || !activeRoom) return;
+    setActionError("");
     setIsOpeningRoom(true);
     try {
       const newState = await api.openRoom(token, activeRoom.id);
@@ -147,9 +151,7 @@ export function PlayPage() {
         description: "Your 15-minute room countdown has started.",
       });
     } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : "Failed to open room.",
-      );
+      setActionError(err instanceof ApiError ? err.message : "Failed to open room.");
     } finally {
       setIsOpeningRoom(false);
     }
@@ -172,16 +174,14 @@ export function PlayPage() {
   // Request next hint
   const handleRequestHint = useCallback(async () => {
     if (!token || !activeRoom || !team) return;
+    setActionError("");
     setIsTakingHint(true);
     try {
       const res = await api.hint(token, activeRoom.id);
       queryClient.setQueryData(["game-state", token], res.state);
 
-      toast.info("Hint revealed (-20 pts):", { description: res.hint });
     } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : "Failed to retrieve hint.",
-      );
+      setActionError(err instanceof ApiError ? err.message : "Failed to retrieve hint.");
     } finally {
       setIsTakingHint(false);
     }
@@ -201,7 +201,6 @@ export function PlayPage() {
       }
       return next;
     });
-    toast.info(`Editor reset to starter code for ${activeLanguage}.`);
   }, [activeRoom, activeLanguage, team]);
 
   // Submit final lock code + word
@@ -209,6 +208,7 @@ export function PlayPage() {
     async (code: string, word: string) => {
       if (!token) return false;
       setIsSubmittingFinal(true);
+      setFinalError("");
       try {
         const res = await api.final(token, code, word);
         if (res.state) {
@@ -216,11 +216,7 @@ export function PlayPage() {
         }
         return true;
       } catch (err) {
-        toast.error(
-          err instanceof ApiError
-            ? err.message
-            : "The passcode or keyword did not match.",
-        );
+        setFinalError(err instanceof ApiError ? err.message : "The passcode or keyword did not match.");
         return false;
       } finally {
         setIsSubmittingFinal(false);
@@ -286,6 +282,39 @@ export function PlayPage() {
     );
   }
 
+  const eventExpired = Boolean(
+    gameState.event.deadline && Date.parse(gameState.server_time) >= Date.parse(gameState.event.deadline),
+  );
+  const statusScreen = gameState.team.escaped
+    ? { title: "You escaped the compiler", message: "Your team completed the final lock. Your score is final and your finish time is recorded.", kind: "escaped" }
+    : gameState.team.status === "expired" || eventExpired
+      ? { title: "Event time has expired", message: "The event clock has ended. Your team's recorded progress and score remain available on the leaderboard.", kind: "expired" }
+      : gameState.event.starts_at === null
+        ? { title: "Waiting room", message: "The organizer has not started the event yet. Stay here; your rooms will unlock when the event begins.", kind: "waiting" }
+        : gameState.event.paused_at
+          ? { title: "Event paused", message: "The organizer has paused the event. Your remaining time is preserved until play resumes.", kind: "paused" }
+          : null;
+
+  if (statusScreen) {
+    return (
+      <div className="space-y-6 py-6">
+        <GameHeader gameState={gameState} />
+        <section className="mx-auto w-full max-w-3xl rounded-2xl border border-line bg-surface p-8 text-center sm:p-12">
+          <span className="mono-label text-accent">{statusScreen.kind === "waiting" ? "PRE-EVENT" : statusScreen.kind.toUpperCase()}</span>
+          <h1 className="mt-3 font-display text-3xl font-semibold text-ink sm:text-4xl">{statusScreen.title}</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted">{statusScreen.message}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-4 font-mono text-sm">
+            <span className="rounded-lg border border-line bg-inset px-4 py-2 text-muted">TEAM <strong className="text-ink">{gameState.team.code}</strong></span>
+            <span className="rounded-lg border border-line bg-inset px-4 py-2 text-muted">SCORE <strong className="text-accent">{gameState.score.total}</strong></span>
+          </div>
+          <Link to="/leaderboard" className="mt-7 inline-flex rounded-xl bg-accent px-5 py-3 font-mono text-sm font-bold text-bg hover:bg-accent-dim focus-visible:outline-none">
+            View leaderboard
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
   const draftKey = activeRoom ? `${activeRoom.id}:${activeLanguage}` : "";
   const currentCode =
     (activeRoom && (editorCodes[draftKey] ?? (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined))) ??
@@ -297,6 +326,7 @@ export function PlayPage() {
     <div className="flex flex-col gap-6 py-6 pb-20">
       {/* Top Game Bar */}
       <GameHeader gameState={gameState} />
+      {actionError && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{actionError}</p>}
 
       {/* Mobile Tab Switcher */}
       <div className="lg:hidden">
@@ -382,6 +412,7 @@ export function PlayPage() {
                         isTakingHint={isTakingHint}
                         onResetStarter={handleResetStarter}
                         disabled={!isRoomInteractive}
+                        error={runError}
                       />
                   </div>
 
@@ -408,6 +439,7 @@ export function PlayPage() {
         onSubmit={handleSubmitFinal}
         isSubmitting={isSubmittingFinal}
         escaped={gameState.team.escaped}
+        error={finalError}
       />
     </div>
   );

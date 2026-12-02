@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { LeaderboardTable } from "@/components/leaderboard/LeaderboardTable";
 import { LiveIndicator } from "@/components/leaderboard/LiveIndicator";
@@ -11,6 +12,8 @@ import { useAuth } from "@/lib/auth";
 
 export function LeaderboardPage() {
   const { team } = useAuth();
+  const [searchParams] = useSearchParams();
+  const projector = searchParams.get("display") === "projector";
   const { data, isLoading, isError } = useLeaderboard();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -35,13 +38,13 @@ export function LeaderboardPage() {
   }, [rows, search, statusFilter]);
 
   return (
-    <div className="space-y-8 py-8 pb-20">
+    <div className={projector ? "space-y-10 py-10 pb-24 text-lg" : "space-y-8 py-8 pb-20"}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-ink sm:text-4xl">
+          <h1 className={`font-display font-semibold text-ink ${projector ? "text-5xl sm:text-6xl" : "text-3xl sm:text-4xl"}`}>
             Live Leaderboard
           </h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className={`mt-1 text-muted ${projector ? "text-lg sm:text-xl" : "text-sm"}`}>
             Real-time standings across all competing teams. Teams with tied scores and finish states share a rank.
           </p>
         </div>
@@ -63,8 +66,10 @@ export function LeaderboardPage() {
       ) : (
         <>
           {/* Top 3 Podium */}
-          {rows.length > 0 && rows[0].score > 0 && (
-            <Podium teams={rows.slice(0, 3)} currentTeamId={team?.id} />
+          {rows.length > 0 && rows.some((row) => row.score > 0) && (
+            <div className={projector ? "[&_h2]:text-3xl [&_p]:text-base" : undefined}>
+              <Podium teams={rows.slice(0, 3)} currentTeamId={team?.id} />
+            </div>
           )}
 
           {/* Filters & Full Ranking Table */}
@@ -79,6 +84,7 @@ export function LeaderboardPage() {
             <LeaderboardTable
               rows={filteredRows}
               currentTeamId={team?.id}
+              className={projector ? "[&_table]:text-base [&_thead_tr]:text-sm [&_tbody_td]:py-6 [&_tbody_a]:text-lg [&_tbody_span]:text-sm" : undefined}
             />
           </div>
         </>

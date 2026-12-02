@@ -53,6 +53,16 @@ export interface GameEvent {
   deadline: string | null;
 }
 
+export interface EventControlState {
+  name: string;
+  slug: string;
+  total_seconds: number;
+  room_seconds: number;
+  starts_at: string | null;
+  paused_at: string | null;
+  deadline: string | null;
+}
+
 export interface GameState {
   server_time: string;
   team: Team;
@@ -151,6 +161,7 @@ export interface Submission {
   tests_passed: number;
   tests_total: number;
   error: string | null;
+  code: string;
   created_at: string | null;
   language?: SupportedLanguage;
 }
