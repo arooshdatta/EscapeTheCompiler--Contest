@@ -23,7 +23,7 @@ export function CodePieces({
     <div
       className={cn(
         "panel flex flex-col gap-4 p-4 border-line bg-surface/90 sm:p-5",
-        canEscape && !escaped && "border-accent/40 glow-lime",
+        canEscape && !escaped && "border-accent/40 glow-violet",
         className,
       )}
     >
@@ -65,7 +65,7 @@ export function CodePieces({
               className={cn(
                 "flex flex-col items-center justify-center rounded-xl border p-2 sm:p-3 text-center transition-all",
                 isRevealed
-                  ? "border-accent/50 bg-accent/10 shadow-[0_0_15px_-4px_rgba(200,247,81,0.2)]"
+                  ? "border-accent/50 bg-accent/10 shadow-[0_0_15px_-4px_rgba(139,92,246,0.2)]"
                   : "border-line bg-inset text-faint",
               )}
             >

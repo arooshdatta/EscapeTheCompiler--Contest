@@ -61,7 +61,7 @@ export function Dialog({ open, onClose, children }: DialogProps) {
   return (
     <div ref={overlayRef} className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-bg/85 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -92,7 +92,7 @@ export function DialogContent({
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 rounded-lg p-1 text-muted transition-colors hover:bg-white/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="absolute top-4 right-4 rounded-lg border border-transparent p-1 text-muted transition-colors hover:border-line hover:bg-elevated hover:text-lavender focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           aria-label="Close"
         >
           <X size={18} />

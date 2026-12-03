@@ -32,7 +32,7 @@ export function LandingPage() {
             <span className="flex items-center gap-2"><Users size={15} className="text-violet" /> teams of 3–4</span>
           </div>
         </div>
-        <div className="panel glow-lime animate-float overflow-hidden p-0 font-mono text-[13px] leading-6 shadow-2xl shadow-black/30">
+        <div className="panel glow-violet animate-float overflow-hidden p-0 font-mono text-[13px] leading-6 shadow-2xl shadow-black/30">
           <div className="flex items-center gap-1.5 border-b border-line bg-elevated px-4 py-3"><span className="h-2 w-2 rounded-full bg-danger" /><span className="h-2 w-2 rounded-full bg-warn" /><span className="h-2 w-2 rounded-full bg-success" /><span className="ml-2 text-[10px] tracking-widest text-faint">COMPILER://RECOVERY</span></div>
           <div className="min-h-72 p-5 text-muted"><p><span className="text-accent">$</span> boot --recovery-mode</p><p className="mt-4 text-ink">CRITICAL: compiler process terminated.</p><p>Five safeguards remain online.</p><p>Each room unlocks one fragment of the reboot code.</p><p className="mt-5 text-cyan">Awaiting team input<span className="animate-caret text-accent">_</span></p></div>
         </div>

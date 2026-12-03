@@ -57,7 +57,7 @@ export function RoomRail({
             className={cn(
               "group relative flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all",
               isSelected
-                ? "border-accent/50 bg-elevated shadow-[0_0_15px_-3px_rgba(200,247,81,0.15)] ring-1 ring-accent/30"
+                ? "border-accent/50 bg-elevated shadow-[0_0_15px_-3px_rgba(139,92,246,0.15)] ring-1 ring-accent/30"
                 : "border-line bg-surface/80 hover:border-line-strong hover:bg-elevated/70",
             )}
           >

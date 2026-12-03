@@ -1,31 +1,33 @@
 @import "tailwindcss";
 
 /* ── Design tokens ─────────────────────────────────────────────────────────
-   "Terminal noir": graphite surfaces, one signal accent, mono for system talk.
+   Cyber-Vault IDE: obsidian surfaces, violet actions, indigo telemetry.
    Every colour in the app comes from this block. No hard-coded hex elsewhere.
    ------------------------------------------------------------------------ */
 
 @theme {
-  --color-bg: #07080b;
-  --color-surface: #0c0e13;
-  --color-elevated: #12151c;
-  --color-inset: #090b10;
-  --color-line: #1f232c;
-  --color-line-dim: #151820;
-  --color-line-strong: #2d333f;
+  --color-bg: #090814;
+  --color-surface: #121024;
+  --color-elevated: #1b192e;
+  --color-inset: #090814;
+  --color-line: #262148;
+  --color-line-dim: #1b192e;
+  --color-line-strong: #262148;
 
-  --color-ink: #edf0f5;
-  --color-muted: #949cad;
-  --color-faint: #626a7a;
+  --color-ink: #f8fafc;
+  --color-muted: #aca8c3;
+  --color-faint: #928ea8;
 
-  --color-accent: #c8f751;
-  --color-accent-ink: #0a0d05;
-  --color-accent-dim: #a4c840;
-  --color-cyan: #6ee7f9;
-  --color-violet: #8b7cf6;
-  --color-danger: #ff7a6b;
-  --color-warn: #f5c451;
-  --color-success: #7be0a5;
+  --color-accent: #8b5cf6;
+  --color-accent-ink: #f8fafc;
+  --color-accent-dim: #6d3bd7;
+  --color-indigo: #6366f1;
+  --color-lavender: #c4b5fd;
+  --color-cyan: #6366f1;
+  --color-violet: #8b5cf6;
+  --color-danger: #ff5449;
+  --color-warn: #fbbf24;
+  --color-success: #34d399;
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: "Space Grotesk", "Inter", ui-sans-serif, sans-serif;
@@ -36,6 +38,10 @@
   --animate-float: float 7s ease-in-out infinite;
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-rise: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-orb-drift-one: orbDriftOne 22s ease-in-out infinite alternate;
+  --animate-orb-drift-two: orbDriftTwo 25s ease-in-out infinite alternate;
+  --animate-scanline-sweep: scanlineSweep 19s ease-in-out infinite;
+  --animate-queue-pulse: queuePulse 1.2s ease-in-out infinite;
 }
 
 @keyframes caret {
@@ -52,10 +58,10 @@
 @keyframes pulse-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(200 247 81 / 0.55);
+    box-shadow: 0 0 0 0 rgb(139 92 246 / 0.55);
   }
   50% {
-    box-shadow: 0 0 0 7px rgb(200 247 81 / 0);
+    box-shadow: 0 0 0 7px rgb(139 92 246 / 0);
   }
 }
 
@@ -89,6 +95,65 @@
   }
 }
 
+@keyframes orbDriftOne {
+  0% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+    opacity: 0.26;
+  }
+  50% {
+    transform: translate3d(8%, 6%, 0) scale(1.08);
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate3d(-4%, 10%, 0) scale(0.96);
+    opacity: 0.24;
+  }
+}
+
+@keyframes orbDriftTwo {
+  0% {
+    transform: translate3d(6%, 8%, 0) scale(1);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(-8%, -5%, 0) scale(1.06);
+    opacity: 0.32;
+  }
+  100% {
+    transform: translate3d(4%, -10%, 0) scale(0.98);
+    opacity: 0.2;
+  }
+}
+
+@keyframes scanlineSweep {
+  0% {
+    transform: translate3d(0, -153px, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.22;
+  }
+  85% {
+    opacity: 0.22;
+  }
+  100% {
+    transform: translate3d(0, 1126px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes queuePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+}
+
 /* ── Base ───────────────────────────────────────────────────────────────── */
 
 @layer base {
@@ -116,8 +181,8 @@
   }
 
   ::selection {
-    background: rgb(200 247 81 / 0.28);
-    color: #fff;
+    background: rgb(139 92 246 / 0.32);
+    color: var(--color-ink);
   }
 
   :focus-visible {
@@ -133,12 +198,12 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #2a303c;
+    background: var(--color-line-strong);
     border: 3px solid var(--color-bg);
     border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3a4250;
+    background: var(--color-lavender);
   }
 }
 
@@ -156,9 +221,9 @@
 
   .grid-veil {
     background-image:
-      linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
-    background-size: 56px 56px;
+      linear-gradient(to right, rgb(196 181 253 / 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(196 181 253 / 0.07) 1px, transparent 1px);
+    background-size: 24px 24px;
     mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, #000 35%, transparent 100%);
   }
 
@@ -176,15 +241,37 @@
     background-image: linear-gradient(
       100deg,
       var(--color-accent) 0%,
-      var(--color-cyan) 62%,
-      var(--color-violet) 100%
+      var(--color-indigo) 62%,
+      var(--color-lavender) 100%
     );
   }
 
-  .glow-lime {
+  .glow-violet {
     box-shadow:
-      0 0 0 1px rgb(200 247 81 / 0.14),
-      0 30px 90px -40px rgb(200 247 81 / 0.35);
+      0 0 0 1px rgb(139 92 246 / 0.2),
+      0 30px 90px -40px rgb(139 92 246 / 0.35);
+  }
+
+  .vault-orb-one {
+    background: radial-gradient(circle, rgb(139 92 246 / 0.38) 0%, rgb(139 92 246 / 0) 68%);
+    animation: var(--animate-orb-drift-one);
+    will-change: transform, opacity;
+  }
+
+  .vault-orb-two {
+    background: radial-gradient(circle, rgb(99 102 241 / 0.34) 0%, rgb(99 102 241 / 0) 68%);
+    animation: var(--animate-orb-drift-two);
+    will-change: transform, opacity;
+  }
+
+  .vault-scanline {
+    background: linear-gradient(to bottom, transparent 0%, rgb(139 92 246 / 0.14) 50%, transparent 100%);
+    animation: var(--animate-scanline-sweep);
+    will-change: transform, opacity;
+  }
+
+  .queue-pulse-dot {
+    animation: var(--animate-queue-pulse);
   }
 
   .timer-digits {
@@ -219,7 +306,7 @@
 .cm-gutters {
   background: transparent !important;
   border-right: 1px solid var(--color-line) !important;
-  color: #4a5262 !important;
+  color: var(--color-faint) !important;
 }
 
 .cm-activeLineGutter,
@@ -242,5 +329,16 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .vault-orb-one,
+  .vault-orb-two,
+  .vault-scanline,
+  .queue-pulse-dot {
+    animation: none !important;
+  }
+
+  .vault-scanline {
+    opacity: 0 !important;
   }
 }

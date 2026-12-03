@@ -20,7 +20,7 @@ export function Podium({ teams, currentTeamId, className }: PodiumProps) {
 
   const podiumSlots = [
     { team: second, rank: 2, height: "h-40 sm:h-48", color: "border-cyan/40 bg-cyan/5", text: "text-cyan" },
-    { team: first, rank: 1, height: "h-48 sm:h-60", color: "border-accent/40 bg-accent/10 glow-lime", text: "text-accent" },
+    { team: first, rank: 1, height: "h-48 sm:h-60", color: "border-accent/40 bg-accent/10 glow-violet", text: "text-accent" },
     { team: third, rank: 3, height: "h-32 sm:h-40", color: "border-warn/40 bg-warn/5", text: "text-warn" },
   ];
 

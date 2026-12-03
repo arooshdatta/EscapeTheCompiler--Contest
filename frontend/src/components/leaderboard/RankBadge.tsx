@@ -13,7 +13,7 @@ export function RankBadge({ rank, className, size = "md" }: RankBadgeProps) {
   let Icon = null;
 
   if (rank === 1) {
-    tone = "border-accent/40 bg-accent/15 text-accent shadow-[0_0_12px_rgba(200,247,81,0.25)]";
+    tone = "border-accent/40 bg-accent/15 text-accent shadow-[0_0_12px_rgba(139,92,246,0.25)]";
     Icon = Crown;
   } else if (rank === 2) {
     tone = "border-cyan/40 bg-cyan/15 text-cyan shadow-[0_0_12px_rgba(110,231,249,0.2)]";
