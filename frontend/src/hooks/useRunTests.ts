@@ -61,7 +61,7 @@ export function useRunTests(token: string | null) {
 
         if (res.fatal) {
           setError(null);
-        } else if (res.passed === res.total) {
+        } else if (res.remaining_errors === 0 || (res.total !== null && res.passed === res.total)) {
           toast.success("Room Solved!", {
             description: "All test cases passed. Code piece unlocked!",
           });

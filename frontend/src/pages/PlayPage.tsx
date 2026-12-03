@@ -186,7 +186,7 @@ export function PlayPage() {
       (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined) ??
       getStarterCode(activeRoom, activeLanguage);
     const res = await run(activeRoom.id, code, activeLanguage);
-    if (res && res.passed === res.total && res.state) {
+      if (res && (res.remaining_errors === 0 || (res.total !== null && res.passed === res.total)) && res.state) {
       queryClient.setQueryData(["game-state", token], res.state);
     }
   }, [activeRoom, activeLanguage, editorCodes, run, token, queryClient]);
@@ -456,7 +456,7 @@ export function PlayPage() {
                     </div>
 
                     <div className={mobileTab === "results" ? "mt-3 block" : "mt-3 hidden xl:block"}>
-                      <TestResults result={result} />
+                      <TestResults result={result} roomId={activeRoom.id} />
                     </div>
                   </div>
                 </div>

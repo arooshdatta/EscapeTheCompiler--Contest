@@ -83,13 +83,16 @@ export interface CaseResult {
   input?: unknown | null;
   expected?: unknown | null;
   actual?: unknown | null;
+  revealed_on_fail?: boolean;
 }
 
 export interface RunResult {
   fatal: string | null;
-  passed: number;
-  total: number;
+  passed: number | null;
+  total: number | null;
   cases: CaseResult[];
+  remaining_errors?: number | null;
+  summary_message?: string | null;
   state: GameState;
 }
 

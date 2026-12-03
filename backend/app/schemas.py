@@ -154,10 +154,12 @@ class CaseOut(BaseModel):
 
 
 class RunOut(BaseModel):
-    fatal: str | None
-    passed: int
-    total: int
-    cases: list[CaseOut]
+    fatal: str | None = None
+    passed: int | None = None
+    total: int | None = None
+    cases: list[CaseOut] = Field(default_factory=list)
+    remaining_errors: int | None = None
+    summary_message: str | None = None
     state: GameState
 
 

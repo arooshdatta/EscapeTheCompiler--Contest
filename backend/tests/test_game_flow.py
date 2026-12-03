@@ -323,6 +323,28 @@ def eval_postfix(tokens):
     } for case in samples)
 
 
+def test_debug_room_response_only_contains_blind_error_count(client, auth):
+    headers = auth()
+    from app.content.rooms import get_room
+
+    starter = get_room("debug").starter_codes["javascript"]
+    response = client.post(
+        "/api/game/rooms/debug/run",
+        json={"code": starter, "language": "javascript"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["remaining_errors"] == 5
+    assert payload["summary_message"] == "5 errors still persist."
+    assert payload["fatal"] is None
+    assert payload["passed"] is None and payload["total"] is None
+    assert payload["cases"] == []
+    for leaked_detail in ("SyntaxError", "Traceback", "line 1", "Expected", "Actual", "4, 6, 8", "18"):
+        assert leaked_detail not in response.text
+
+
 def test_organizer_can_start_pause_and_resume_event(client, repo, organizer_auth):
     event = repo.get_active_event()
     event.starts_at = None

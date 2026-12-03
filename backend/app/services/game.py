@@ -328,6 +328,25 @@ async def run_code(
             progress[room.id] = latest
 
     state = build_state(team, _event_for(repo, team), progress, utcnow())
+    if room.id == "debug":
+        from app.services.debug_diagnostics import remaining_errors
+
+        remaining = remaining_errors(code, language, room, result)
+        summary = (
+            "All errors resolved — Debug Room solved!"
+            if remaining == 0
+            else f"{remaining} error{'s' if remaining != 1 else ''} still persist."
+        )
+        return RunOut(
+            fatal=None,
+            passed=None,
+            total=None,
+            cases=[],
+            remaining_errors=remaining,
+            summary_message=summary,
+            state=state,
+        )
+
     return RunOut(
         fatal=result.fatal,
         passed=result.passed,

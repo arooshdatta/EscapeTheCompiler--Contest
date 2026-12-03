@@ -49,58 +49,55 @@ ROOMS: tuple[Room, ...] = (
         title="Debug Room",
         topic="Debugging",
         prompt=(
-            "This function should return the sum of an array, but it is broken. "
-            "Fix the bug so that every test passes."
+            "A maintenance bot damaged this room's array-summing routine. Find "
+            "and repair each defect. The diagnostic only reports how many remain."
         ),
         starter_code=(
             "function sumArray(arr) {\n"
-            "  let sum = 0;\n"
-            "  for (let i = 0; i <= arr.length; i++) {\n"
-            "    sum = sum + arr[i];\n"
+            "  let sum = 1;\n"
+            "  for (let i = 0; i <= arr.length; i++ {\n"
+            "    sum + = arr[i];\n"
             "  }\n"
-            "  return sum;\n"
+            "  return arr.length;\n"
             "}"
         ),
         entrypoint="sumArray",
         starter_codes={
             "javascript": (
                 "function sumArray(arr) {\n"
-                "  let sum = 0;\n"
-                "  for (let i = 0; i <= arr.length; i++) {\n"
-                "    sum = sum + arr[i];\n"
+                "  let sum = 1;\n"
+                "  for (let i = 0; i <= arr.length; i++ {\n"
+                "    sum + = arr[i];\n"
                 "  }\n"
-                "  return sum;\n"
+                "  return arr.length;\n"
                 "}"
             ),
             "python": (
-                "def sum_array(arr: list[int]) -> int:\n"
-                "    total = 0\n"
-                "    # Fix the bug:\n"
-                "    for i in range(len(arr) + 1):\n"
-                "        total += arr[i]\n"
+                "def sum_array(arr: list[int]) -> int\n"
+                "    total = 1\n"
+                "    for i in range(len(arr) + 1)\n"
+                "        total -= arr[i]\n"
                 "    return total\n"
             ),
             "cpp": (
                 "#include <vector>\n\n"
                 "int sumArray(const std::vector<int>& arr) {\n"
-                "    int sum = 0;\n"
-                "    // Fix the bug:\n"
-                "    for (size_t i = 0; i <= arr.size(); ++i) {\n"
-                "        sum += arr[i];\n"
+                "    int sum = 1;\n"
+                "    for (size_t i = 0; i <= arr.size(); ++i {\n"
+                "        sum + = arr[i];\n"
                 "    }\n"
-                "    return sum;\n"
+                "    return static_cast<int>(arr.size());\n"
                 "}\n"
             ),
             "java": (
                 "import java.util.*;\n\n"
                 "public class Solution {\n"
                 "    public int sumArray(List<Integer> arr) {\n"
-                "        int sum = 0;\n"
-                "        // Fix the bug:\n"
-                "        for (int i = 0; i <= arr.size(); i++) {\n"
-                "            sum += arr.get(i);\n"
+                "        int sum = 1;\n"
+                "        for (int i = 0; i <= arr.size(); i++ {\n"
+                "            sum + = arr.get(i);\n"
                 "        }\n"
-                "        return sum;\n"
+                "        return arr.size();\n"
                 "    }\n"
                 "}\n"
             ),

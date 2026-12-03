@@ -6,10 +6,32 @@ import type { RunResult } from "@/types/api";
 
 export interface TestResultsProps {
   result: RunResult | null;
+  roomId?: string;
   className?: string;
 }
 
-export function TestResults({ result, className }: TestResultsProps) {
+export function TestResults({ result, roomId, className }: TestResultsProps) {
+  if (roomId === "debug") {
+    const remaining = result?.remaining_errors;
+    return (
+      <section
+        aria-label="Diagnostic Status"
+        className={cn(
+          "panel flex min-h-36 flex-col items-center justify-center rounded-xl border border-accent/30 bg-surface p-6 text-center",
+          className,
+        )}
+      >
+        <p className="mono-label text-[10px] tracking-[0.2em] text-lavender">DIAGNOSTIC STATUS</p>
+        <p className="mt-3 font-display text-4xl font-bold tabular-nums text-ink" aria-live="polite">
+          {remaining ?? "—"}
+        </p>
+        <p className="mt-2 max-w-sm font-mono text-xs text-muted" aria-live="polite">
+          {result?.summary_message ?? "Run the diagnostic to begin."}
+        </p>
+      </section>
+    );
+  }
+
   if (!result) {
     return (
       <div
@@ -24,11 +46,12 @@ export function TestResults({ result, className }: TestResultsProps) {
     );
   }
 
-  const allPassed = result.passed === result.total && !result.fatal;
+  const allPassed = result.total !== null && result.passed === result.total && !result.fatal;
+  const passed = result.passed ?? 0;
+  const total = result.total ?? result.cases.length;
 
   return (
     <div className={cn("panel overflow-hidden rounded-xl border-line bg-surface", className)}>
-      {/* Header bar */}
       <div
         className={cn(
           "flex items-center justify-between border-b px-4 py-2.5 font-mono text-xs",
@@ -40,29 +63,20 @@ export function TestResults({ result, className }: TestResultsProps) {
         )}
       >
         <div className="flex items-center gap-2 font-bold">
-          {allPassed ? (
-            <>
-              <CheckCircle2 size={16} />
-              <span>ALL TESTS PASSED ({result.passed}/{result.total})</span>
-            </>
-          ) : result.fatal ? (
-            <>
-              <AlertTriangle size={16} />
-              <span>EVALUATION FAILED</span>
-            </>
-          ) : (
-            <>
-              <XCircle size={16} />
-              <span>FAILED ({result.passed}/{result.total} PASSED)</span>
-            </>
-          )}
+          {allPassed ? <CheckCircle2 size={16} /> : result.fatal ? <AlertTriangle size={16} /> : <XCircle size={16} />}
+          <span>
+            {allPassed
+              ? `ALL TESTS PASSED (${passed}/${total})`
+              : result.fatal
+                ? "EVALUATION FAILED"
+                : `FAILED (${passed}/${total} PASSED)`}
+          </span>
         </div>
         <span className="text-[11px] opacity-80">
           {allPassed ? "Room solved!" : "Revise code & re-run"}
         </span>
       </div>
 
-      {/* Fatal error banner */}
       {result.fatal && (
         <div className="border-b border-danger/20 bg-danger/5 p-4 font-mono text-xs text-danger">
           <p className="font-bold">Error:</p>
@@ -70,37 +84,63 @@ export function TestResults({ result, className }: TestResultsProps) {
         </div>
       )}
 
-      {/* Test cases list */}
       <div className="divide-y divide-line/60 bg-surface">
         {result.cases.map((testCase) => {
-          const isSample = testCase.input !== undefined && testCase.input !== null;
-          return (
-          <div
-            key={testCase.index}
-            className="flex flex-col gap-2.5 p-3.5 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-start sm:justify-between"
-          >
-            <div className="flex items-center gap-2.5">
-              {testCase.passed ? (
-                <CheckCircle2 size={16} className="text-success shrink-0" />
-              ) : (
-                <XCircle size={16} className="text-danger shrink-0" />
-              )}
-              <span className="font-mono text-xs font-medium text-ink">
-                {isSample ? "Sample" : "Hidden"} Case #{testCase.index + 1}
-              </span>
-              <Badge size="sm" variant={testCase.passed ? "success" : "danger"}>
-                {testCase.passed ? "PASS" : "FAIL"}
-              </Badge>
-            </div>
+          const isSample = testCase.index < 3;
+          const failedHidden = !isSample && testCase.revealed_on_fail;
+          const hasDetails = isSample || failedHidden;
+          const actual = testCase.actual ?? testCase.got ?? testCase.error ?? "No output";
 
-            {isSample && (
-              <div className="grid gap-1.5 font-mono text-[11px] text-muted sm:min-w-[55%] sm:grid-cols-3">
-                <div className="min-w-0"><span className="text-faint">Input</span><code className="mt-0.5 block break-all text-ink">{JSON.stringify(testCase.input)}</code></div>
-                <div className="min-w-0"><span className="text-faint">Expected</span><code className="mt-0.5 block break-all text-ink">{JSON.stringify(testCase.expected)}</code></div>
-                <div className="min-w-0"><span className="text-faint">Actual</span><code className={cn("mt-0.5 block break-all", testCase.passed ? "text-success" : "text-danger")}>{JSON.stringify(testCase.actual)}</code></div>
+          if (!hasDetails && testCase.passed) {
+            return (
+              <div key={testCase.index} className="flex items-center gap-2 px-3.5 py-2">
+                <Badge size="sm" variant="success">Hidden #{testCase.index + 1} · PASS</Badge>
               </div>
-            )}
-          </div>
+            );
+          }
+
+          return (
+            <div
+              key={testCase.index}
+              className="flex flex-col gap-2.5 p-3.5 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-start sm:justify-between"
+            >
+              <div className="flex items-center gap-2.5">
+                {testCase.passed ? (
+                  <CheckCircle2 size={16} className="shrink-0 text-success" />
+                ) : (
+                  <XCircle size={16} className="shrink-0 text-danger" />
+                )}
+                <span className="font-mono text-xs font-medium text-ink">
+                  {failedHidden ? "Hidden Case" : `Sample Case #${testCase.index + 1}`}
+                </span>
+                {failedHidden ? (
+                  <Badge size="sm" variant="danger">Hidden Case Failed — Revealed</Badge>
+                ) : (
+                  <Badge size="sm" variant={testCase.passed ? "success" : "danger"}>
+                    {testCase.passed ? "PASS" : "FAIL"}
+                  </Badge>
+                )}
+              </div>
+
+              {hasDetails && (
+                <div className="grid gap-1.5 font-mono text-[11px] text-muted sm:min-w-[55%] sm:grid-cols-3">
+                  <div className="min-w-0">
+                    <span className="text-faint">Input</span>
+                    <code className="mt-0.5 block break-all text-ink">{JSON.stringify(testCase.input)}</code>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-faint">Expected</span>
+                    <code className="mt-0.5 block break-all text-ink">{JSON.stringify(testCase.expected)}</code>
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-faint">Actual</span>
+                    <code className={cn("mt-0.5 block break-all", testCase.passed ? "text-success" : "text-danger")}>
+                      {JSON.stringify(actual)}
+                    </code>
+                  </div>
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
