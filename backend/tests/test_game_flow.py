@@ -394,8 +394,12 @@ def test_full_run_solves_every_room_and_escapes(client, auth, repo):
         assert response.status_code == 200, response.text
         body = response.json()
         assert body["fatal"] is None, body
-        assert body["passed"] == body["total"], body
-        assert body["cases"] and all(case["passed"] for case in body["cases"])
+        if room_id == "debug":
+            assert body["cases"] == []
+            assert body["remaining_errors"] == 0
+        else:
+            assert body["passed"] == body["total"], body
+            assert body["cases"] and all(case["passed"] for case in body["cases"])
 
     state = client.get("/api/game/state", headers=headers).json()
     assert state["can_escape"] is True

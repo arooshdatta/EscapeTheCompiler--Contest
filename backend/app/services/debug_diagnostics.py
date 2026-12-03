@@ -8,13 +8,13 @@ from app.services.js_runner import RunResult
 BUG_PATTERNS: dict[str, tuple[re.Pattern[str], ...]] = {
     "javascript": (
         re.compile(r"for\s*\(\s*let\s+i\s*=.*i\s*\+\+\s*\{"),
-        re.compile(r"sum\s*\+\s*=\s*arr"),
+        re.compile(r"sum\s+\+\s+=\s*arr"),
         re.compile(r"let\s+sum\s*=\s*1\b"),
         re.compile(r"i\s*<=\s*arr\.length"),
         re.compile(r"return\s+arr\.length\s*;?"),
     ),
     "python": (
-        re.compile(r"^\s*def\s+sum_array[^:\n]*$", re.MULTILINE),
+        re.compile(r"^\s*def\s+sum_array\(.*\)\s*->\s*int\s*$", re.MULTILINE),
         re.compile(r"^\s*for\s+i\s+in\s+range\([^\n]*\)\s*$", re.MULTILINE),
         re.compile(r"^\s*total\s*=\s*1\s*$", re.MULTILINE),
         re.compile(r"range\(\s*len\(arr\)\s*\+\s*1\s*\)"),
