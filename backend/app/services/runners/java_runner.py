@@ -147,6 +147,9 @@ def run_java_tests(
                 timeout=EXEC_TIMEOUT_SECONDS,
                 env=build_safe_env(),
                 cwd=tmpdir,
+                # The JVM reserves a large virtual address range; -Xmx limits
+                # its Java heap without constraining that reservation.
+                memory_limit_mb=None,
             )
         except subprocess.TimeoutExpired:
             return _fatal(room, "Your code took too long and was stopped (timeout).")

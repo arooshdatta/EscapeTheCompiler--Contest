@@ -80,6 +80,9 @@ def run_tests(code: str, room: Room, node_binary: str = "node") -> RunResult:
                 timeout=PROCESS_TIMEOUT_SECONDS,
                 env=build_safe_env(),
                 cwd=tmpdir,
+                # V8 manages its heap with --max-old-space-size. RLIMIT_AS
+                # counts V8's reserved virtual address space and crashes Node.
+                memory_limit_mb=None,
             )
     except FileNotFoundError:
         return _fatal(room, "The JavaScript runner is not available right now.")

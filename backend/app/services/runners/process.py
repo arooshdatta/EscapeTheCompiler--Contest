@@ -10,7 +10,13 @@ OUTPUT_LIMIT_BYTES = 64 * 1024
 
 
 def run_user_process(
-    args: Sequence[str], *, cwd: str, env: dict[str, str], timeout: int, input: str | None = None
+    args: Sequence[str],
+    *,
+    cwd: str,
+    env: dict[str, str],
+    timeout: int,
+    input: str | None = None,
+    memory_limit_mb: int | None = 256,
 ) -> subprocess.CompletedProcess[str]:
     """Capture combined stdout/stderr in a size-limited temp file."""
     with tempfile.NamedTemporaryFile(dir=cwd, delete=False) as output_file:
@@ -27,7 +33,10 @@ def run_user_process(
                 env=env,
                 cwd=cwd,
                 check=False,
-                **local_limit_kwargs(output_limit=OUTPUT_LIMIT_BYTES),
+                **local_limit_kwargs(
+                    output_limit=OUTPUT_LIMIT_BYTES,
+                    memory_limit_mb=memory_limit_mb,
+                ),
             )
         output = output_path.read_bytes()[:OUTPUT_LIMIT_BYTES]
         return subprocess.CompletedProcess(
