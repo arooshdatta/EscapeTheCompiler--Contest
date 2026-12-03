@@ -27,6 +27,7 @@ from app.services.runners.process import run_user_process
 
 HARNESS_PATH = Path(__file__).with_name("js_harness.js")
 PROCESS_TIMEOUT_SECONDS = 5
+TIMEOUT_RETURN_CODES = {-24, 152, -9, 137}
 MAX_CODE_LENGTH = 20_000
 MAX_DISPLAY_LENGTH = 160
 
@@ -87,18 +88,10 @@ def run_tests(code: str, room: Room, node_binary: str = "node") -> RunResult:
     except FileNotFoundError:
         return _fatal(room, "The JavaScript runner is not available right now.")
     except subprocess.TimeoutExpired:
-        message = "Your code took too long and was stopped (timeout)."
-        cases = [
-            CaseResult(
-                index=index,
-                passed=False,
-                error=message if test.is_sample else None,
-                input=test.args if test.is_sample else None,
-                expected=test.expected if test.is_sample else None,
-            )
-            for index, test in enumerate(room.tests)
-        ]
-        return RunResult(tests=cases, passed=0, total=len(room.tests), fatal=message)
+        return _timeout_result(room)
+
+    if process.returncode in TIMEOUT_RETURN_CODES:
+        return _timeout_result(room)
 
     if process.returncode != 0 and not process.stdout.strip():
         return _fatal(room, "The code runner crashed. Check for a syntax error.")
@@ -176,6 +169,21 @@ def values_equal(got, expected) -> bool:
 
 def _fatal(room: Room, message: str) -> RunResult:
     return RunResult(tests=[], passed=0, total=len(room.tests), fatal=message)
+
+
+def _timeout_result(room: Room) -> RunResult:
+    message = "Your code took too long and was stopped (timeout)."
+    cases = [
+        CaseResult(
+            index=index,
+            passed=False,
+            error=message if test.is_sample else None,
+            input=test.args if test.is_sample else None,
+            expected=test.expected if test.is_sample else None,
+        )
+        for index, test in enumerate(room.tests)
+    ]
+    return RunResult(tests=cases, passed=0, total=len(room.tests), fatal=message)
 
 
 def _short(text: str) -> str:
