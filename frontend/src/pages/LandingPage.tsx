@@ -17,7 +17,7 @@ import { Link } from "react-router-dom";
 
 import { buttonStyles } from "@/components/ui/button";
 
-const EVENT_START = Date.UTC(2026, 11, 12, 12, 30); // Dec 12, 2026 at 18:00 IST
+const EVENT_START = Date.UTC(2026, 11, 5, 10, 15); // Dec 05, 2026 at 15:45 IST
 const LANGUAGES = ["Python", "JavaScript", "C++", "Java"];
 
 function useEventCountdown() {
@@ -127,11 +127,11 @@ export function LandingPage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:items-center lg:gap-6">
             <div className="flex items-start gap-3 lg:border-r lg:border-line lg:pr-5">
               <CalendarDays size={20} className="mt-0.5 shrink-0 text-lavender" aria-hidden="true" />
-              <div><p className="mono-label">Event Date</p><p className="mt-1 text-sm tabular-nums text-ink">Dec 12, 2026 · 18:00 IST</p></div>
+              <div><p className="mono-label">Event Date</p><p className="mt-1 text-sm tabular-nums text-ink">Dec 05, 2026 · 15:45 IST</p></div>
             </div>
             <div className="flex items-start gap-3 lg:border-r lg:border-line lg:pr-5">
               <MapPin size={20} className="mt-0.5 shrink-0 text-lavender" aria-hidden="true" />
-              <div><p className="mono-label">Venue</p><p className="mt-1 text-sm text-ink">CS Block Lab 04 &amp; Online</p></div>
+              <div><p className="mono-label">Venue</p><p className="mt-1 text-sm text-ink">Academic Block 2 Auditorium 2</p></div>
             </div>
             <div className="flex items-start gap-3 lg:border-r lg:border-line lg:pr-5">
               <UsersRound size={20} className="mt-0.5 shrink-0 text-lavender" aria-hidden="true" />

@@ -24,7 +24,11 @@ export function SiteHeader() {
           className="group flex items-center gap-2.5"
           aria-label="Escape the Compiler home"
         >
-          <span className="grid h-8 w-8 place-items-center rounded-lg border border-violet/40 bg-violet/15 font-mono text-xs font-bold text-lavender">ETC</span>
+          <img
+            src="/favicon.svg"
+            alt="Escape the Compiler"
+            className="h-8 w-8 rounded-lg"
+          />
           <span className="hidden font-display text-sm font-semibold tracking-tight text-ink sm:block">Escape the Compiler</span>
         </NavLink>
         <nav className="flex items-center gap-1" aria-label="Primary navigation">
