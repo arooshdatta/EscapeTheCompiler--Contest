@@ -13,6 +13,15 @@ from app.security import verify_passcode
 from conftest import PASSCODE, TEAM_PIN
 
 SOLUTIONS = {
+    "debug": """
+function sumArray(arr) {
+  let sum = 0;
+  for (let i = 0; i < arr.length; i++) {
+    sum = sum + arr[i];
+  }
+  return sum;
+}
+""",
     "stack": """
 function evalPostfix(tokens) {
   const stack = [];
@@ -63,15 +72,6 @@ function bfs(graph, start) {
   return order;
 }
 """,
-    "debug": """
-function sumArray(arr) {
-  let sum = 0;
-  for (let i = 0; i < arr.length; i++) {
-    sum = sum + arr[i];
-  }
-  return sum;
-}
-""",
     "cipher": """
 function caesarDecode(text, shift) {
   let out = '';
@@ -83,6 +83,18 @@ function caesarDecode(text, shift) {
 }
 """,
 }
+
+ROOM_ORDER = ["debug", "stack", "array", "graph", "cipher"]
+
+
+def solve_debug(client, headers):
+    response = client.post(
+        "/api/game/rooms/debug/run",
+        json={"code": SOLUTIONS["debug"]},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+
 
 
 def test_registration_requires_team_name(client):
@@ -228,6 +240,7 @@ def test_rooms_require_team_token_and_hide_unopened_content(client, auth):
     assert response.status_code == 200
     assert all(room["prompt"] is None for room in response.json())
     assert all(room["starter_codes"] is None for room in response.json())
+    assert [room["id"] for room in response.json()] == ROOM_ORDER
 
 
 def test_room_open_and_run_are_blocked_before_event_start(client, auth, repo):
@@ -246,8 +259,42 @@ def test_room_open_and_run_are_blocked_before_event_start(client, auth, repo):
     assert opened.json()["code"] == run.json()["code"] == "not_started"
 
 
+def test_rooms_unlock_sequentially_and_active_time_can_pause(client, auth, repo):
+    headers = auth()
+    locked_open = client.post("/api/game/rooms/stack/open", headers=headers)
+    locked_run = client.post(
+        "/api/game/rooms/stack/run", json={"code": SOLUTIONS["stack"]}, headers=headers
+    )
+    assert locked_open.status_code == locked_run.status_code == 403
+    assert locked_open.json()["message"] == (
+        "Solve the previous room first to unlock this room."
+    )
+    assert locked_run.json()["message"] == locked_open.json()["message"]
+
+    solve_debug(client, headers)
+    opened = client.post("/api/game/rooms/stack/open", headers=headers)
+    assert opened.status_code == 200, opened.text
+    team = repo.list_teams(repo.get_active_event().id)[0]
+    progress = repo.get_progress(team.id, "stack")
+    progress.active_since = utcnow() - timedelta(seconds=120)
+    repo.save_progress(progress)
+
+    paused = client.post("/api/game/rooms/pause", headers=headers)
+    assert paused.status_code == 200, paused.text
+    progress = repo.get_progress(team.id, "stack")
+    assert progress.active_since is None
+    assert 119 <= progress.elapsed_seconds <= 121
+
+    resumed = client.post("/api/game/rooms/stack/focus", headers=headers)
+    assert resumed.status_code == 200, resumed.text
+    progress = repo.get_progress(team.id, "stack")
+    assert progress.active_since is not None
+    assert 119 <= progress.elapsed_seconds <= 121
+
+
 def test_python_code_execution_does_not_inherit_application_secrets(client, auth):
     headers = auth()
+    solve_debug(client, headers)
     code = '''
 import os
 
@@ -310,6 +357,8 @@ def test_full_run_solves_every_room_and_escapes(client, auth, repo):
 
     state = client.get("/api/game/state", headers=headers).json()
     assert [room["status"] for room in state["rooms"]] == ["unopened"] * 5
+    assert [room["id"] for room in state["rooms"]] == ROOM_ORDER
+    assert [room["locked"] for room in state["rooms"]] == [False, True, True, True, True]
     assert all(room["prompt"] is None for room in state["rooms"])
     assert all(room["starter_codes"] is None for room in state["rooms"])
     assert state["can_escape"] is False
@@ -373,6 +422,7 @@ def test_full_run_solves_every_room_and_escapes(client, auth, repo):
 
 def test_hint_reduces_score_and_is_limited(client, auth):
     headers = auth()
+    solve_debug(client, headers)
 
     first = client.post("/api/game/rooms/stack/hint", headers=headers)
     assert first.status_code == 200
@@ -380,7 +430,7 @@ def test_hint_reduces_score_and_is_limited(client, auth):
     assert body["hints_used"] == 1
     assert body["hints_available"] == 2
     assert body["hint"]
-    assert body["state"]["rooms"][0]["hints"] == [body["hint"]]
+    assert body["state"]["rooms"][1]["hints"] == [body["hint"]]
 
     for _ in range(2):
         assert client.post("/api/game/rooms/stack/hint", headers=headers).status_code == 200
@@ -393,7 +443,12 @@ def test_hint_reduces_score_and_is_limited(client, auth):
 def test_hint_and_solve_claims_use_compare_and_set(repo, auth):
     auth()
     team = repo.find_team(repo.get_active_event().id, auth.team_code)
-    progress = Progress(team_id=team.id, room_id="stack", opened_at=utcnow())
+    progress = Progress(
+        team_id=team.id,
+        room_id="stack",
+        opened_at=utcnow(),
+        active_since=utcnow(),
+    )
     repo.save_progress(progress)
 
     assert repo.claim_hint(team.id, "stack", old_value=0)
@@ -405,6 +460,7 @@ def test_hint_and_solve_claims_use_compare_and_set(repo, auth):
 
 def test_run_rate_limit(client, auth):
     headers = auth()
+    solve_debug(client, headers)
     bad_code = "function evalPostfix() { return 0; }"
 
     assert (
@@ -430,13 +486,15 @@ def test_room_closes_after_fifteen_minutes(client, auth, repo):
             team_id=team.id,
             room_id="stack",
             opened_at=utcnow() - timedelta(minutes=16),
+            elapsed_seconds=16 * 60,
         )
     )
 
+    repo.save_progress(Progress(team_id=team.id, room_id="debug", solved_at=utcnow()))
     state = client.get("/api/game/state", headers=headers).json()
-    stack = state["rooms"][0]
+    stack = state["rooms"][1]
     assert stack["status"] == "closed"
-    assert stack["code_piece"] == get_settings().final_code[0]
+    assert stack["code_piece"] == get_settings().final_code[1]
 
     response = client.post(
         "/api/game/rooms/stack/run",
@@ -449,6 +507,7 @@ def test_room_closes_after_fifteen_minutes(client, auth, repo):
 
 def test_public_team_pages(client, auth):
     headers = auth()
+    solve_debug(client, headers)
     client.post(
         "/api/game/rooms/stack/run", json={"code": SOLUTIONS["stack"]}, headers=headers
     )
@@ -456,11 +515,11 @@ def test_public_team_pages(client, auth):
     teams = client.get("/api/teams").json()
     assert len(teams) == 1
     assert teams[0]["members"] == ["Aarav", "Meera"]
-    assert teams[0]["solved"] == 1
-    assert teams[0]["rooms"][0]["status"] == "solved"
+    assert teams[0]["solved"] == 2
+    assert teams[0]["rooms"][1]["status"] == "solved"
 
     detail = client.get(f"/api/teams/{teams[0]['id']}").json()
-    assert detail["submissions"] == 1
+    assert detail["submissions"] == 2
 
 
 def test_organizer_can_create_and_reset_teams(client, organizer_auth, repo):

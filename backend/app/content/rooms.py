@@ -44,8 +44,95 @@ class Room:
 
 ROOMS: tuple[Room, ...] = (
     Room(
-        id="stack",
+        id="debug",
         number=1,
+        title="Debug Room",
+        topic="Debugging",
+        prompt=(
+            "This function should return the sum of an array, but it is broken. "
+            "Fix the bug so that every test passes."
+        ),
+        starter_code=(
+            "function sumArray(arr) {\n"
+            "  let sum = 0;\n"
+            "  for (let i = 0; i <= arr.length; i++) {\n"
+            "    sum = sum + arr[i];\n"
+            "  }\n"
+            "  return sum;\n"
+            "}"
+        ),
+        entrypoint="sumArray",
+        starter_codes={
+            "javascript": (
+                "function sumArray(arr) {\n"
+                "  let sum = 0;\n"
+                "  for (let i = 0; i <= arr.length; i++) {\n"
+                "    sum = sum + arr[i];\n"
+                "  }\n"
+                "  return sum;\n"
+                "}"
+            ),
+            "python": (
+                "def sum_array(arr: list[int]) -> int:\n"
+                "    total = 0\n"
+                "    # Fix the bug:\n"
+                "    for i in range(len(arr) + 1):\n"
+                "        total += arr[i]\n"
+                "    return total\n"
+            ),
+            "cpp": (
+                "#include <vector>\n\n"
+                "int sumArray(const std::vector<int>& arr) {\n"
+                "    int sum = 0;\n"
+                "    // Fix the bug:\n"
+                "    for (size_t i = 0; i <= arr.size(); ++i) {\n"
+                "        sum += arr[i];\n"
+                "    }\n"
+                "    return sum;\n"
+                "}\n"
+            ),
+            "java": (
+                "import java.util.*;\n\n"
+                "public class Solution {\n"
+                "    public int sumArray(List<Integer> arr) {\n"
+                "        int sum = 0;\n"
+                "        // Fix the bug:\n"
+                "        for (int i = 0; i <= arr.size(); i++) {\n"
+                "            sum += arr.get(i);\n"
+                "        }\n"
+                "        return sum;\n"
+                "    }\n"
+                "}\n"
+            ),
+        },
+        entrypoints={
+            "javascript": "sumArray",
+            "python": "sum_array",
+            "cpp": "sumArray",
+            "java": "sumArray",
+        },
+        tests=(
+            TestCase(args=[[4, 6, 8]], expected=18, is_sample=True),
+            TestCase(args=[[-2, 3, 5]], expected=6, is_sample=True),
+            TestCase(args=[[11]], expected=11),
+            TestCase(args=[[]], expected=0),
+            TestCase(args=[[0]], expected=0),
+            TestCase(args=[[1, 1, 1, 1]], expected=4),
+            TestCase(args=[[-5, -4]], expected=-9),
+            TestCase(args=[[100, 200]], expected=300),
+            TestCase(args=[[3, -3, 1]], expected=1),
+            TestCase(args=[[1, 2, 3, 4]], expected=10),
+        ),
+        hints=(
+            "The bug is in the for loop line.",
+            "The last valid index of an array is length - 1.",
+            "Change <= to < in the loop condition.",
+        ),
+        code_piece=_SETTINGS.final_code[0],
+    ),
+    Room(
+        id="stack",
+        number=2,
         title="Stack Room",
         topic="Stack",
         prompt=(
@@ -105,7 +192,7 @@ ROOMS: tuple[Room, ...] = (
         tests=(
             TestCase(args=[["8", "4", "-", "3", "*"]], expected=12, is_sample=True),
             TestCase(args=[["9", "3", "/", "2", "+"]], expected=5, is_sample=True),
-            TestCase(args=[["7", "2", "*", "5", "-"]], expected=9),
+            TestCase(args=[["7", "2", "*", "5", "-"]], expected=9, is_sample=True),
             TestCase(args=[["2", "3", "+"]], expected=5),
             TestCase(args=[["10", "2", "/"]], expected=5),
             TestCase(args=[["3", "4", "+", "2", "*"]], expected=14),
@@ -120,11 +207,11 @@ ROOMS: tuple[Room, ...] = (
             "Switch on the token: if it is + - * / pop b, pop a and push the result; "
             "else push Number(token).",
         ),
-        code_piece=_SETTINGS.final_code[0],
+        code_piece=_SETTINGS.final_code[1],
     ),
     Room(
         id="array",
-        number=2,
+        number=3,
         title="Array Room",
         topic="Binary search",
         prompt=(
@@ -182,7 +269,7 @@ ROOMS: tuple[Room, ...] = (
         tests=(
             TestCase(args=[[10, 11, 12, 2, 3, 4, 5], 3], expected=4, is_sample=True),
             TestCase(args=[[30, 40, 50, 5, 10, 20], 10], expected=4, is_sample=True),
-            TestCase(args=[[8, 9, 1, 2, 3, 4], 6], expected=-1),
+            TestCase(args=[[8, 9, 1, 2, 3, 4], 6], expected=-1, is_sample=True),
             TestCase(args=[[2, 3, 4, 5, 1], 1], expected=4),
             TestCase(args=[[], 1], expected=-1),
             TestCase(args=[[1], 1], expected=0),
@@ -197,11 +284,11 @@ ROOMS: tuple[Room, ...] = (
             "If target lies inside the sorted half, move into it; otherwise move to "
             "the other half.",
         ),
-        code_piece=_SETTINGS.final_code[1],
+        code_piece=_SETTINGS.final_code[2],
     ),
     Room(
         id="graph",
-        number=3,
+        number=4,
         title="Graph Room",
         topic="BFS",
         prompt=(
@@ -285,7 +372,7 @@ ROOMS: tuple[Room, ...] = (
                 expected="MNPQ",
                 is_sample=True,
             ),
-            TestCase(args=[{"A": []}, "A"], expected="A"),
+            TestCase(args=[{"A": []}, "A"], expected="A", is_sample=True),
             TestCase(args=[{"A": ["B"], "B": ["A"]}, "B"], expected="BA"),
             TestCase(args=[{"S": ["A", "B", "C"], "A": ["S"], "B": ["S"], "C": ["S"]}, "S"], expected="SABC"),
             TestCase(args=[{"A": ["B"], "B": ["A", "C"], "C": ["B", "D"], "D": ["C"]}, "A"], expected="ABCD"),
@@ -298,93 +385,6 @@ ROOMS: tuple[Room, ...] = (
             "Mark a node visited when you add it, so it is never added twice.",
             "while queue is not empty: node = queue.shift(); order += node; push "
             "unvisited neighbours.",
-        ),
-        code_piece=_SETTINGS.final_code[2],
-    ),
-    Room(
-        id="debug",
-        number=4,
-        title="Debug Room",
-        topic="Debugging",
-        prompt=(
-            "This function should return the sum of an array, but it is broken. "
-            "Fix the bug so that every test passes."
-        ),
-        starter_code=(
-            "function sumArray(arr) {\n"
-            "  let sum = 0;\n"
-            "  for (let i = 0; i <= arr.length; i++) {\n"
-            "    sum = sum + arr[i];\n"
-            "  }\n"
-            "  return sum;\n"
-            "}"
-        ),
-        entrypoint="sumArray",
-        starter_codes={
-            "javascript": (
-                "function sumArray(arr) {\n"
-                "  let sum = 0;\n"
-                "  for (let i = 0; i <= arr.length; i++) {\n"
-                "    sum = sum + arr[i];\n"
-                "  }\n"
-                "  return sum;\n"
-                "}"
-            ),
-            "python": (
-                "def sum_array(arr: list[int]) -> int:\n"
-                "    total = 0\n"
-                "    # Fix the bug:\n"
-                "    for i in range(len(arr) + 1):\n"
-                "        total += arr[i]\n"
-                "    return total\n"
-            ),
-            "cpp": (
-                "#include <vector>\n\n"
-                "int sumArray(const std::vector<int>& arr) {\n"
-                "    int sum = 0;\n"
-                "    // Fix the bug:\n"
-                "    for (size_t i = 0; i <= arr.size(); ++i) {\n"
-                "        sum += arr[i];\n"
-                "    }\n"
-                "    return sum;\n"
-                "}\n"
-            ),
-            "java": (
-                "import java.util.*;\n\n"
-                "public class Solution {\n"
-                "    public int sumArray(List<Integer> arr) {\n"
-                "        int sum = 0;\n"
-                "        // Fix the bug:\n"
-                "        for (int i = 0; i <= arr.size(); i++) {\n"
-                "            sum += arr.get(i);\n"
-                "        }\n"
-                "        return sum;\n"
-                "    }\n"
-                "}\n"
-            ),
-        },
-        entrypoints={
-            "javascript": "sumArray",
-            "python": "sum_array",
-            "cpp": "sumArray",
-            "java": "sumArray",
-        },
-        tests=(
-            TestCase(args=[[4, 6, 8]], expected=18, is_sample=True),
-            TestCase(args=[[-2, 3, 5]], expected=6, is_sample=True),
-            TestCase(args=[[11]], expected=11),
-            TestCase(args=[[]], expected=0),
-            TestCase(args=[[0]], expected=0),
-            TestCase(args=[[1, 1, 1, 1]], expected=4),
-            TestCase(args=[[-5, -4]], expected=-9),
-            TestCase(args=[[100, 200]], expected=300),
-            TestCase(args=[[3, -3, 1]], expected=1),
-            TestCase(args=[[1, 2, 3, 4]], expected=10),
-        ),
-        hints=(
-            "The bug is in the for loop line.",
-            "The last valid index of an array is length - 1.",
-            "Change <= to < in the loop condition.",
         ),
         code_piece=_SETTINGS.final_code[3],
     ),
@@ -452,7 +452,7 @@ ROOMS: tuple[Room, ...] = (
                 is_sample=True,
             ),
             TestCase(args=["BCD", 1], expected="ABC", is_sample=True),
-            TestCase(args=["ZRUOG", 3], expected="WORLD"),
+            TestCase(args=["ZRUOG", 3], expected="WORLD", is_sample=True),
             TestCase(args=["A", 1], expected="Z"),
             TestCase(args=["XYZ", 3], expected="UVW"),
             TestCase(args=["A", 25], expected="B"),

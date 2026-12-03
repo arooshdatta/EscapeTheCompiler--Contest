@@ -31,7 +31,7 @@ export function RoomRail({
         const isOpen = room.status === "open";
         const isClosed = room.status === "closed";
 
-        let statusText = "UNOPENED";
+        let statusText = room.locked ? "LOCKED" : "UNOPENED";
         let statusColor = "text-faint";
         let statusBadge = "border-line bg-inset";
         let Icon = Lock;
@@ -58,6 +58,7 @@ export function RoomRail({
             key={room.id}
             type="button"
             onClick={() => onSelectRoom(room.id)}
+            disabled={room.locked}
             className={cn(
               "group relative flex w-full items-center justify-between gap-2 rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender",
               isSelected

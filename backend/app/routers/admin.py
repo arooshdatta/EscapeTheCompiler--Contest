@@ -180,8 +180,8 @@ def start_event(repo: Repository = Depends(get_repository)) -> EventOut:
         event.paused_seconds += max(0, pause_duration.total_seconds())
         for team in repo.list_teams(event.id):
             for progress in repo.list_progress(team.id):
-                if progress.opened_at and progress.solved_at is None and not progress.timed_out:
-                    progress.opened_at += pause_duration
+                if progress.active_since and progress.solved_at is None and not progress.timed_out:
+                    progress.active_since += pause_duration
                     repo.save_progress(progress)
         event.paused_at = None
 

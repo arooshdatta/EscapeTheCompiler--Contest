@@ -5,7 +5,7 @@ Each function returns the full new game state, so the frontend never has to
 guess what changed.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from app.clock import utcnow
 from app.config import get_settings
@@ -56,9 +56,11 @@ def _refresh(
             and progress.solved_at is None
             and not progress.timed_out
         ):
-            deadline = progress.opened_at + timedelta(seconds=event.room_seconds)
-            if now >= deadline:
+            elapsed = timers.room_elapsed(progress, now)
+            if elapsed >= event.room_seconds:
                 progress.timed_out = True
+                progress.elapsed_seconds = min(elapsed, event.room_seconds)
+                progress.active_since = None
                 repo.save_progress(progress)
 
     if event.paused_at is None and team.status == "racing" and event.starts_at:
@@ -116,7 +118,8 @@ def team_out(team: Team, score: int) -> TeamOut:
 
 
 def _room_state(
-    room_id: str, progress: Progress | None, event: Event, now: datetime
+    room_id: str, progress: Progress | None, event: Event, now: datetime,
+    locked: bool = False,
 ) -> RoomState:
     room = get_room(room_id)
     status = timers.room_status(progress, event, now)
@@ -128,13 +131,18 @@ def _room_state(
         number=room.number,
         title=room.title,
         topic=room.topic,
-        prompt=room.prompt if status != "unopened" else None,
-        starter_code=room.starter_code if status != "unopened" else None,
-        starter_codes=room.starter_codes if status != "unopened" else None,
+        prompt=room.prompt if status != "unopened" and not locked else None,
+        starter_code=room.starter_code if status != "unopened" and not locked else None,
+        starter_codes=room.starter_codes if status != "unopened" and not locked else None,
         status=status,
+        locked=locked,
+        elapsed_seconds=timers.room_elapsed(
+            progress, min(now, event.paused_at) if event.paused_at else now
+        ),
+        active_since=progress.active_since if progress else None,
         opened_at=progress.opened_at if progress else None,
         solved_at=progress.solved_at if progress else None,
-        room_deadline=timers.room_deadline(progress, event),
+        room_deadline=timers.room_deadline(progress, event, now),
         hints_used=hints_used,
         hints_available=max(0, len(room.hints) - hints_used),
         hints=room.hints[:hints_used],
@@ -146,7 +154,13 @@ def build_state(
     team: Team, event: Event, progress: dict[str, Progress], now: datetime
 ) -> GameState:
     score = _score(team, progress, event)
-    rooms = [_room_state(room.id, progress.get(room.id), event, now) for room in ROOMS]
+    rooms = []
+    previous_solved = True
+    for room in ROOMS:
+        room_progress = progress.get(room.id)
+        locked = not previous_solved
+        rooms.append(_room_state(room.id, room_progress, event, now, locked))
+        previous_solved = bool(room_progress and room_progress.solved_at is not None)
     all_done = all(room.status in ("solved", "closed") for room in rooms)
 
     return GameState(
@@ -181,17 +195,70 @@ def get_state(repo: Repository, team: Team) -> GameState:
     return build_state(team, event, progress, now)
 
 
+def _ensure_unlocked(room_id: str, progress: dict[str, Progress]) -> None:
+    room_index = next(i for i, room in enumerate(ROOMS) if room.id == room_id)
+    if room_index > 0:
+        previous = progress.get(ROOMS[room_index - 1].id)
+        if previous is None or previous.solved_at is None:
+            raise ApiError(
+                "room_locked",
+                "Solve the previous room first to unlock this room.",
+                status=403,
+            )
+
+
+def _freeze_active_progress(
+    repo: Repository,
+    progress: dict[str, Progress],
+    now: datetime,
+    except_room: str | None = None,
+) -> None:
+    for row in progress.values():
+        if row.room_id == except_room or row.active_since is None or row.solved_at is not None:
+            continue
+        row.elapsed_seconds = timers.room_elapsed(row, now)
+        row.active_since = None
+        repo.save_progress(row)
+
+
+def focus_room(repo: Repository, team: Team, room_id: str) -> GameState:
+    room = get_room(room_id)
+    team, event, progress, now = _prepare(repo, team)
+    _ensure_racing(team, event, now)
+    _ensure_unlocked(room.id, progress)
+    _freeze_active_progress(repo, progress, now, except_room=room.id)
+    target = progress.get(room.id)
+    if target is not None and target.solved_at is None and not target.timed_out:
+        if target.active_since is None:
+            target.active_since = now
+            repo.save_progress(target)
+    return get_state(repo, team)
+
+
+def pause_rooms(repo: Repository, team: Team) -> GameState:
+    team, event, progress, now = _prepare(repo, team)
+    _freeze_active_progress(repo, progress, now)
+    return get_state(repo, team)
+
+
 def open_room(repo: Repository, team: Team, room_id: str) -> GameState:
     room = get_room(room_id)
     team, event, progress, now = _prepare(repo, team)
     _ensure_racing(team, event, now)
+    _ensure_unlocked(room.id, progress)
 
     existing = progress.get(room.id)
     if existing is None:
-        repo.save_progress(Progress(team_id=team.id, room_id=room.id, opened_at=now))
-    elif existing.opened_at is None:
-        existing.opened_at = now
+        existing = Progress(team_id=team.id, room_id=room.id, opened_at=now, active_since=now)
+        _freeze_active_progress(repo, progress, now, except_room=room.id)
         repo.save_progress(existing)
+    elif existing.opened_at is None:
+        _freeze_active_progress(repo, progress, now, except_room=room.id)
+        existing.opened_at = now
+        existing.active_since = now
+        repo.save_progress(existing)
+    else:
+        focus_room(repo, team, room.id)
 
     return get_state(repo, team)
 
@@ -202,11 +269,17 @@ async def run_code(
     room = get_room(room_id)
     team, event, progress, now = _prepare(repo, team)
     _ensure_racing(team, event, now)
+    _ensure_unlocked(room.id, progress)
 
     existing = progress.get(room.id)
     if existing is None:
-        existing = Progress(team_id=team.id, room_id=room.id, opened_at=now)
+        _freeze_active_progress(repo, progress, now, except_room=room.id)
+        existing = Progress(team_id=team.id, room_id=room.id, opened_at=now, active_since=now)
         progress[room.id] = existing
+        repo.save_progress(existing)
+    elif existing.active_since is None:
+        _freeze_active_progress(repo, progress, now, except_room=room.id)
+        existing.active_since = now
         repo.save_progress(existing)
 
     if existing.solved_at is not None:
@@ -246,6 +319,9 @@ async def run_code(
             solved_at = utcnow()
             if repo.claim_solve(team.id, room.id, current.hints_used, solved_at):
                 current.solved_at = solved_at
+                current.elapsed_seconds = timers.room_elapsed(current, solved_at)
+                current.active_since = None
+                repo.save_progress(current)
                 break
         latest = repo.get_progress(team.id, room.id)
         if latest is not None:
@@ -265,11 +341,17 @@ def take_hint(repo: Repository, team: Team, room_id: str) -> HintOut:
     room = get_room(room_id)
     team, event, progress, now = _prepare(repo, team)
     _ensure_racing(team, event, now)
+    _ensure_unlocked(room.id, progress)
 
     existing = progress.get(room.id)
     if existing is None:
-        existing = Progress(team_id=team.id, room_id=room.id, opened_at=now)
+        _freeze_active_progress(repo, progress, now, except_room=room.id)
+        existing = Progress(team_id=team.id, room_id=room.id, opened_at=now, active_since=now)
         progress[room.id] = existing
+        repo.save_progress(existing)
+    elif existing.active_since is None:
+        _freeze_active_progress(repo, progress, now, except_room=room.id)
+        existing.active_since = now
         repo.save_progress(existing)
 
     if existing.solved_at is not None:
@@ -378,6 +460,7 @@ def _cases_out(result: RunResult) -> list[CaseOut]:
             input=case.input,
             expected=case.expected,
             actual=case.actual,
+            revealed_on_fail=getattr(case, "revealed_on_fail", False),
         )
         for case in result.tests
     ]

@@ -28,6 +28,23 @@ def open_room(
     return game.open_room(repo, team, room_id)
 
 
+@router.post("/rooms/{room_id}/focus", response_model=GameState)
+def focus_room(
+    room_id: str,
+    team: Team = Depends(get_current_team),
+    repo: Repository = Depends(get_repository),
+) -> GameState:
+    return game.focus_room(repo, team, room_id)
+
+
+@router.post("/rooms/pause", response_model=GameState)
+def pause_rooms(
+    team: Team = Depends(get_current_team),
+    repo: Repository = Depends(get_repository),
+) -> GameState:
+    return game.pause_rooms(repo, team)
+
+
 @router.post("/rooms/{room_id}/run", response_model=RunOut)
 async def run_room(
     room_id: str,

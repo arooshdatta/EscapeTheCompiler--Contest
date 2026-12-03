@@ -41,6 +41,7 @@ class CaseResult:
     input: object | None = None
     expected: object | None = None
     actual: object | None = None
+    revealed_on_fail: bool = False
 
 
 @dataclass
@@ -112,16 +113,19 @@ def _compare(room: Room, results: list[dict]) -> RunResult:
     passed = 0
 
     for index, test in enumerate(room.tests):
+        visible = test.is_sample if room.id == "debug" else index < 3
         raw = results[index] if index < len(results) else {"ok": False, "error": "No result."}
 
         if not raw.get("ok"):
+            reveal = visible or room.id != "debug"
             cases.append(
                 CaseResult(
                     index=index,
                     passed=False,
-                    error=_short(raw.get("error", "Failed.")) if test.is_sample else None,
-                    input=test.args if test.is_sample else None,
-                    expected=test.expected if test.is_sample else None,
+                    error=_short(raw.get("error", "Failed.")) if reveal else None,
+                    input=test.args if reveal else None,
+                    expected=test.expected if reveal else None,
+                    revealed_on_fail=not visible and room.id != "debug",
                 )
             )
             continue
@@ -130,28 +134,32 @@ def _compare(room: Room, results: list[dict]) -> RunResult:
         try:
             got_value = json.loads(got_text)
         except (TypeError, ValueError):
+            reveal = visible or room.id != "debug"
             cases.append(
                 CaseResult(
                     index=index,
                     passed=False,
-                    error=("Your function returned something unreadable." if test.is_sample else None),
-                    input=test.args if test.is_sample else None,
-                    expected=test.expected if test.is_sample else None,
+                    error=("Your function returned something unreadable." if reveal else None),
+                    input=test.args if reveal else None,
+                    expected=test.expected if reveal else None,
+                    revealed_on_fail=not visible and room.id != "debug",
                 )
             )
             continue
 
         ok = values_equal(got_value, test.expected)
+        reveal = visible or (not ok and room.id != "debug")
         if ok:
             passed += 1
         cases.append(
             CaseResult(
                 index=index,
                 passed=ok,
-                got=None if ok or not test.is_sample else _short(got_text),
-                input=test.args if test.is_sample else None,
-                expected=test.expected if test.is_sample else None,
-                actual=got_value if test.is_sample else None,
+                got=_short(got_text) if reveal else None,
+                input=test.args if reveal else None,
+                expected=test.expected if reveal else None,
+                actual=got_value if reveal else None,
+                revealed_on_fail=not visible and not ok and room.id != "debug",
             )
         )
 

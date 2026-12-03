@@ -98,6 +98,9 @@ class RoomPublic(BaseModel):
 
 class RoomState(RoomPublic):
     status: str  # unopened | open | solved | closed
+    locked: bool = False
+    elapsed_seconds: float = 0
+    active_since: datetime | None = None
     opened_at: datetime | None
     solved_at: datetime | None
     room_deadline: datetime | None
@@ -147,6 +150,7 @@ class CaseOut(BaseModel):
     input: object | None = None
     expected: object | None = None
     actual: object | None = None
+    revealed_on_fail: bool = False
 
 
 class RunOut(BaseModel):

@@ -38,19 +38,33 @@ def test_python_runner_wrong_answer():
     assert result.passed == 0
 
 
-def test_sample_output_is_visible_but_hidden_test_details_are_not():
+def test_first_three_cases_and_failed_hidden_case_are_revealed():
     room = get_room("stack")
-    result = code_runner.run_tests("def eval_postfix(tokens): return 9999", room, language="python")
+    code = '''
+def eval_postfix(tokens):
+    values = {
+        ("8", "4", "-", "3", "*"): 12,
+        ("9", "3", "/", "2", "+"): 5,
+        ("7", "2", "*", "5", "-"): 9,
+        ("2", "3", "+"): 9999,
+        ("10", "2", "/"): 5,
+    }
+    return values[tuple(tokens)]
+'''
+    result = code_runner.run_tests(code, room, language="python")
 
-    sample, hidden = result.tests[0], result.tests[2]
+    sample, third, failed_hidden = result.tests[0], result.tests[2], result.tests[3]
     assert sample.input == room.tests[0].args
     assert sample.expected == room.tests[0].expected
-    assert sample.actual == 9999
-    assert hidden.input is None
-    assert hidden.expected is None
-    assert hidden.actual is None
-    assert hidden.got is None
-    assert hidden.error is None
+    assert sample.actual == 12
+    assert third.input == room.tests[2].args
+    assert third.expected == room.tests[2].expected
+    assert third.actual == 9
+    assert failed_hidden.input == room.tests[3].args
+    assert failed_hidden.expected == room.tests[3].expected
+    assert failed_hidden.actual == 9999
+    assert failed_hidden.revealed_on_fail is True
+    assert result.tests[4].input is None
 
 
 def test_each_room_has_sample_and_hidden_test_coverage():
@@ -58,8 +72,9 @@ def test_each_room_has_sample_and_hidden_test_coverage():
 
     for room in ROOMS:
         assert 8 <= len(room.tests) <= 12
-        assert all(test.is_sample for test in room.tests[:2])
-        assert all(not test.is_sample for test in room.tests[2:])
+        expected_samples = 2 if room.id == "debug" else 3
+        assert all(test.is_sample for test in room.tests[:expected_samples])
+        assert all(not test.is_sample for test in room.tests[expected_samples:])
 
 
 def test_python_runner_syntax_error():

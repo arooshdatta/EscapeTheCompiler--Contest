@@ -44,11 +44,7 @@ def score_for(progress_rows: list[Progress], escaped: bool, room_seconds: int) -
         solved_rooms += 1
 
         # Defensive: never award points for a solve outside the room's window.
-        duration = (
-            progress.solved_at - progress.opened_at
-            if progress.opened_at
-            else timedelta(0)
-        )
+        duration = timedelta(seconds=progress.elapsed_seconds)
         if duration > timedelta(seconds=room_seconds):
             continue
 

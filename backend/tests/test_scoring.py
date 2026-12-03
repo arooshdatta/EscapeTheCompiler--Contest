@@ -13,6 +13,7 @@ def progress(minutes_ago: int, solved: bool, hints: int = 0) -> Progress:
         opened_at=opened,
         solved_at=opened + timedelta(minutes=6) if solved else None,
         hints_used=hints,
+        elapsed_seconds=6 * 60 if solved else 0,
     )
 
 
@@ -34,6 +35,7 @@ def test_solve_inside_room_but_outside_speed_window():
         room_id="stack",
         opened_at=utcnow() - timedelta(minutes=12),
         solved_at=utcnow(),
+        elapsed_seconds=12 * 60,
     )
     score = score_for([slow], escaped=False, room_seconds=900)
     assert score.total == 100
@@ -57,6 +59,7 @@ def test_room_solved_after_window_scores_nothing():
         room_id="stack",
         opened_at=utcnow() - timedelta(minutes=16),
         solved_at=utcnow() - timedelta(seconds=30),
+        elapsed_seconds=16 * 60,
     )
     score = score_for([late], escaped=False, room_seconds=900)
     assert score.solved_points == 0

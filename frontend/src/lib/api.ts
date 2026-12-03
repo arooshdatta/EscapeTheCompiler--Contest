@@ -109,6 +109,12 @@ export const api = {
   openRoom: (token: string, roomId: string) =>
     request<GameState>(`/api/game/rooms/${roomId}/open`, { method: "POST", token }),
 
+  focusRoom: (token: string, roomId: string) =>
+    request<GameState>(`/api/game/rooms/${roomId}/focus`, { method: "POST", token }),
+
+  pauseRooms: (token: string) =>
+    request<GameState>("/api/game/rooms/pause", { method: "POST", token }),
+
   run: (token: string, roomId: string, code: string, language: string = "javascript") =>
     request<RunResult>(`/api/game/rooms/${roomId}/run`, {
       method: "POST",

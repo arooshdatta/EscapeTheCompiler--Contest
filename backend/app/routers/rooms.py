@@ -25,8 +25,14 @@ def list_rooms(
     progress = {row.room_id: row for row in repo.list_progress(team.id)}
     now = utcnow()
     result = []
+    previous_solved = True
     for room in ROOMS:
-        visible = timers.room_status(progress.get(room.id), event, now) != "unopened"
+        room_progress = progress.get(room.id)
+        locked = not previous_solved
+        visible = (
+            not locked
+            and timers.room_status(room_progress, event, now) != "unopened"
+        )
         result.append(RoomPublic(
             id=room.id,
             number=room.number,
@@ -36,4 +42,5 @@ def list_rooms(
             starter_code=room.starter_code if visible else None,
             starter_codes=room.starter_codes if visible else None,
         ))
+        previous_solved = bool(room_progress and room_progress.solved_at is not None)
     return result

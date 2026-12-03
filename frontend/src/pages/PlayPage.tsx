@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Code2, KeyRound, ListOrdered, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -50,7 +50,9 @@ export function PlayPage() {
     error instanceof ApiError &&
     (error.status === 0 || (error.status >= 500 && error.status < 600));
 
-  const [activeRoomId, setActiveRoomId] = useState<string>("stack");
+  const [activeRoomId, setActiveRoomId] = useState<string>("debug");
+  const activeRoomIdRef = useRef(activeRoomId);
+  activeRoomIdRef.current = activeRoomId;
   const [activeLanguage, setActiveLanguage] = useState<SupportedLanguage>("javascript");
   const [editorCodes, setEditorCodes] = useState<Record<string, string>>({});
   const [isOpeningRoom, setIsOpeningRoom] = useState(false);
@@ -63,6 +65,24 @@ export function PlayPage() {
 
   const { run, isRunning, runPhase, result, error: runError, clearResult, isRateLimited, cooldownMs } =
     useRunTests(token);
+
+  useEffect(() => {
+    if (!token) return;
+    const pause = () => { void api.pauseRooms(token).catch(() => undefined); };
+    const onVisibility = () => {
+      if (document.hidden) pause();
+      else void api.focusRoom(token, activeRoomIdRef.current).then((next) => {
+        queryClient.setQueryData(["game-state", token], next);
+      }).catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", pause);
+      pause();
+    };
+  }, [token, queryClient]);
 
   // Active room object
   const activeRoom: RoomState | undefined = useMemo(() => {
@@ -227,11 +247,20 @@ export function PlayPage() {
 
   // Switch room
   const handleSelectRoom = useCallback(
-    (roomId: string) => {
+    async (roomId: string) => {
+      if (token) {
+        try {
+          const nextState = await api.focusRoom(token, roomId);
+          queryClient.setQueryData(["game-state", token], nextState);
+        } catch (err) {
+          setActionError(err instanceof ApiError ? err.message : "Could not switch rooms.");
+          return;
+        }
+      }
       setActiveRoomId(roomId);
       clearResult();
     },
-    [clearResult],
+    [clearResult, token, queryClient],
   );
 
   // Loading state

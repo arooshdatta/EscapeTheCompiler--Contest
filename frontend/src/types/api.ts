@@ -26,6 +26,9 @@ export interface RoomPublic {
 
 export interface RoomState extends RoomPublic {
   status: RoomStatus;
+  locked: boolean;
+  elapsed_seconds: number;
+  active_since: string | null;
   opened_at: string | null;
   solved_at: string | null;
   room_deadline: string | null;

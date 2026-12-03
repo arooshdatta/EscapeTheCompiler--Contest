@@ -107,6 +107,8 @@ def _progress_from_row(row: dict) -> Progress:
         solved_at=from_iso(row.get("solved_at")),
         hints_used=row.get("hints_used") or 0,
         timed_out=bool(row.get("timed_out")),
+        elapsed_seconds=float(row.get("elapsed_seconds") or 0),
+        active_since=from_iso(row.get("active_since")),
     )
 
 
@@ -381,6 +383,8 @@ class SupabaseRepository:
                 "solved_at": to_iso(progress.solved_at),
                 "hints_used": progress.hints_used,
                 "timed_out": progress.timed_out,
+                "elapsed_seconds": progress.elapsed_seconds,
+                "active_since": to_iso(progress.active_since),
             },
             on_conflict="team_id,room_id",
         ).execute()

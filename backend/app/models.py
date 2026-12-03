@@ -53,6 +53,8 @@ class Progress:
     solved_at: datetime | None = None
     hints_used: int = 0
     timed_out: bool = False
+    elapsed_seconds: float = 0
+    active_since: datetime | None = None
 
     @property
     def is_solved(self) -> bool:
