@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 export interface RunBarProps {
   onRun: () => void;
   isRunning: boolean;
+  runPhase?: "idle" | "queued" | "running";
   isRateLimited: boolean;
   cooldownMs: number;
   onHint: () => void;
@@ -21,6 +22,7 @@ export interface RunBarProps {
 export function RunBar({
   onRun,
   isRunning,
+  runPhase = "idle",
   isRateLimited,
   cooldownMs,
   onHint,
@@ -45,14 +47,15 @@ export function RunBar({
           variant="primary"
           onClick={onRun}
           disabled={disabled || isRunning || isRateLimited}
-          className="min-w-[130px]"
+          aria-busy={isRunning}
+          className="min-w-[150px]"
         >
-          <Play size={15} />
           {isRunning
-            ? "Evaluating…"
+            ? <><span className="queue-pulse-dot inline-block h-2 w-2 rounded-full bg-amber" aria-hidden="true" />{runPhase === "queued" ? "Queued..." : "Running tests..."}</>
             : isRateLimited
               ? `Wait (${cooldownSec}s)`
-              : "Run tests"}
+              : <><Play size={15} />Run Tests</>}
+          {!isRunning && !isRateLimited && <kbd className="ml-1 rounded border border-white/20 bg-black/10 px-1 py-0.5 font-mono text-[9px] text-white/90">Ctrl + ↵</kbd>}
         </Button>
 
         {/* Hint Button */}

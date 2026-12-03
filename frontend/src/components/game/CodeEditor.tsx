@@ -33,7 +33,7 @@ export function CodeEditor({
   onRun,
   readOnly = false,
   className,
-  height = "320px",
+  height = "min(60vh, 520px)",
   language = "javascript",
   onLanguageChange,
 }: CodeEditorProps) {
@@ -50,7 +50,7 @@ export function CodeEditor({
       exts.push(
         keymap.of([
           {
-            key: "Mod-Enter",
+            key: "Ctrl-Enter",
             run: () => {
               onRun();
               return true;
@@ -66,18 +66,18 @@ export function CodeEditor({
   return (
     <div
       className={cn(
-        "relative rounded-xl border border-line bg-inset font-mono text-[13.5px] overflow-hidden focus-within:border-accent/40 focus-within:ring-1 focus-within:ring-accent/20 transition-all",
+        "relative overflow-hidden rounded-xl border border-line bg-inset font-mono text-[13.5px] transition-all focus-within:border-accent/50 focus-within:ring-1 focus-within:ring-accent/20",
         className,
       )}
     >
-      <div className="flex items-center justify-between border-b border-line bg-elevated/70 px-4 py-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-elevated/70 px-3 py-2.5 text-xs sm:px-4">
         {onLanguageChange && !readOnly ? (
           <div className="flex items-center gap-2">
             <span className="mono-label text-faint">LANGUAGE:</span>
             <select
               value={language}
               onChange={(e) => onLanguageChange(e.target.value as SupportedLanguage)}
-              className="rounded border border-line bg-surface px-2 py-0.5 font-mono text-xs text-ink focus:border-accent focus:outline-none"
+              className="rounded-md border border-line bg-inset px-2.5 py-1 font-mono text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
             >
               {LANG_OPTIONS.map((opt) => (
                 <option key={opt.id} value={opt.id}>
@@ -91,8 +91,8 @@ export function CodeEditor({
             {LANG_OPTIONS.find((l) => l.id === language)?.label.toUpperCase() ?? language.toUpperCase()}
           </span>
         )}
-        <span className="text-[11px] text-faint hidden sm:inline">
-          Press <kbd className="rounded border border-line bg-surface px-1 py-0.5 text-[10px]">Ctrl/Cmd+Enter</kbd> to run
+        <span className="hidden items-center gap-1 text-[10px] text-faint sm:inline-flex">
+          Press <kbd className="rounded-sm border border-line bg-inset px-1.5 py-0.5 font-mono text-[10px] text-lavender">Ctrl + ↵</kbd> to run
         </span>
       </div>
       <CodeMirror

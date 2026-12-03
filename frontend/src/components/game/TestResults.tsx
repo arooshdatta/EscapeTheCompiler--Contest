@@ -27,7 +27,7 @@ export function TestResults({ result, className }: TestResultsProps) {
   const allPassed = result.passed === result.total && !result.fatal;
 
   return (
-    <div className={cn("panel overflow-hidden border-line", className)}>
+    <div className={cn("panel overflow-hidden rounded-xl border-line bg-surface", className)}>
       {/* Header bar */}
       <div
         className={cn(
@@ -72,10 +72,12 @@ export function TestResults({ result, className }: TestResultsProps) {
 
       {/* Test cases list */}
       <div className="divide-y divide-line/60 bg-surface">
-        {result.cases.map((testCase) => (
+        {result.cases.map((testCase) => {
+          const isSample = testCase.input !== undefined && testCase.input !== null;
+          return (
           <div
             key={testCase.index}
-            className="flex flex-col gap-1.5 p-3.5 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-2.5 p-3.5 transition-colors hover:bg-elevated/40 sm:flex-row sm:items-start sm:justify-between"
           >
             <div className="flex items-center gap-2.5">
               {testCase.passed ? (
@@ -84,22 +86,23 @@ export function TestResults({ result, className }: TestResultsProps) {
                 <XCircle size={16} className="text-danger shrink-0" />
               )}
               <span className="font-mono text-xs font-medium text-ink">
-                Test Case #{testCase.index + 1}
+                {isSample ? "Sample" : "Hidden"} Case #{testCase.index + 1}
               </span>
-              <Badge variant={testCase.passed ? "success" : "danger"}>
+              <Badge size="sm" variant={testCase.passed ? "success" : "danger"}>
                 {testCase.passed ? "PASS" : "FAIL"}
               </Badge>
             </div>
 
-            {testCase.input !== undefined && testCase.input !== null && (
-              <div className="space-y-1 font-mono text-xs text-muted sm:text-right">
-                <div>Input: <code>{JSON.stringify(testCase.input)}</code></div>
-                <div>Expected: <code>{JSON.stringify(testCase.expected)}</code></div>
-                <div>Actual: <code className={testCase.passed ? "text-success" : "text-danger"}>{JSON.stringify(testCase.actual)}</code></div>
+            {isSample && (
+              <div className="grid gap-1.5 font-mono text-[11px] text-muted sm:min-w-[55%] sm:grid-cols-3">
+                <div className="min-w-0"><span className="text-faint">Input</span><code className="mt-0.5 block break-all text-ink">{JSON.stringify(testCase.input)}</code></div>
+                <div className="min-w-0"><span className="text-faint">Expected</span><code className="mt-0.5 block break-all text-ink">{JSON.stringify(testCase.expected)}</code></div>
+                <div className="min-w-0"><span className="text-faint">Actual</span><code className={cn("mt-0.5 block break-all", testCase.passed ? "text-success" : "text-danger")}>{JSON.stringify(testCase.actual)}</code></div>
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

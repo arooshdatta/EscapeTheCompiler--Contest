@@ -88,7 +88,7 @@ export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped, erro
                         document.getElementById(`final-code-${index}`)?.focus();
                       }
                     }}
-                    className="h-14 px-1 text-center font-mono text-2xl font-bold tracking-widest"
+                    className="h-14 rounded-lg border-line bg-bg px-1 text-center font-mono text-2xl font-bold tracking-widest"
                     autoComplete="off"
                     required
                   />
@@ -102,13 +102,12 @@ export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped, erro
                 placeholder="the decoded word"
                 value={word}
                 onChange={(event) => { setWord(event.target.value.toUpperCase()); setValidationError(""); }}
-                className="h-14 w-full font-mono text-lg tracking-widest uppercase"
+                className="h-14 w-full rounded-lg border-line bg-bg font-mono text-lg tracking-widest uppercase placeholder:normal-case placeholder:tracking-normal placeholder:text-faint"
                 autoComplete="off"
                 required
               />
             </Field>
             {(error || validationError) && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error || validationError}</p>}
-            {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
 
             <div className="flex items-center justify-between rounded-lg border border-line bg-inset p-3 font-mono text-xs text-muted">
               <span className="flex items-center gap-1.5 text-accent"><Terminal size={14} /> REWARD:</span>

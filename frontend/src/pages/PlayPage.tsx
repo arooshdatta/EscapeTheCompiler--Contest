@@ -61,7 +61,7 @@ export function PlayPage() {
   const [finalError, setFinalError] = useState("");
   const [mobileTab, setMobileTab] = useState<string>("editor");
 
-  const { run, isRunning, result, error: runError, clearResult, isRateLimited, cooldownMs } =
+  const { run, isRunning, runPhase, result, error: runError, clearResult, isRateLimited, cooldownMs } =
     useRunTests(token);
 
   // Active room object
@@ -297,9 +297,10 @@ export function PlayPage() {
 
   if (statusScreen) {
     return (
-      <div className="space-y-6 py-6">
+      <div className="relative isolate min-h-[calc(100vh-2rem)]">
+        <div aria-hidden="true" className="vault-dot-grid pointer-events-none fixed inset-0 z-0 opacity-80" />
         <GameHeader gameState={gameState} />
-        <section className="mx-auto w-full max-w-3xl rounded-2xl border border-line bg-surface p-8 text-center sm:p-12">
+        <section className="relative z-10 mx-auto mt-8 w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-line bg-surface p-8 text-center sm:mt-12 sm:p-12">
           <span className="mono-label text-accent">{statusScreen.kind === "waiting" ? "PRE-EVENT" : statusScreen.kind.toUpperCase()}</span>
           <h1 className="mt-3 font-display text-3xl font-semibold text-ink sm:text-4xl">{statusScreen.title}</h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted">{statusScreen.message}</p>
@@ -323,9 +324,10 @@ export function PlayPage() {
   const isRoomInteractive = activeRoom?.status === "open";
 
   return (
-    <div className="flex flex-col gap-6 py-6 pb-20">
-      {/* Top Game Bar */}
+    <div className="relative isolate min-h-screen">
+      <div aria-hidden="true" className="vault-dot-grid pointer-events-none fixed inset-0 z-0 opacity-80" />
       <GameHeader gameState={gameState} />
+      <div className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-col gap-4 px-4 py-4 pb-20 sm:px-6 lg:gap-5 lg:py-5">
       {actionError && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{actionError}</p>}
 
       {/* Mobile Tab Switcher */}
@@ -349,7 +351,7 @@ export function PlayPage() {
       </div>
 
       {/* Main Layout Grid */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[320px_1fr]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-5">
         {/* Left Column: Room Rail & Vault */}
         <aside className="flex flex-col gap-5">
           <div className={mobileTab === "rooms" ? "block" : "hidden lg:block"}>
@@ -373,24 +375,31 @@ export function PlayPage() {
           </div>
         </aside>
 
-        {/* Right Column: Active Room Mission, Code Editor, Actions, Test Output */}
-        <main className={`${mobileTab === "editor" || mobileTab === "results" ? "flex" : "hidden"} flex-col gap-4 lg:flex`}>
+        {/* Right Workspace: prompt and hints beside the editor on wide screens */}
+        <section aria-label="Coding workspace" className={`${mobileTab === "editor" || mobileTab === "results" ? "block" : "hidden"} min-w-0 lg:block`}>
           {activeRoom && (
             <>
-              {/* Room Card & Prompt */}
-              <div className={mobileTab === "editor" ? "block" : "hidden lg:block"}>
+              {activeRoom.status === "unopened" ? (
                 <RoomCard
                   room={activeRoom}
                   serverTime={gameState.server_time}
                   onOpenRoom={handleOpenRoom}
                   isOpening={isOpeningRoom}
                 />
-              </div>
+              ) : (
+                <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:gap-5">
+                  <div className={mobileTab === "editor" ? "flex min-w-0 flex-col gap-4" : "hidden xl:flex xl:min-w-0 xl:flex-col xl:gap-4"}>
+                    <RoomCard
+                      room={activeRoom}
+                      serverTime={gameState.server_time}
+                      onOpenRoom={handleOpenRoom}
+                      isOpening={isOpeningRoom}
+                    />
+                    <HintPanel room={activeRoom} hints={currentHints} />
+                  </div>
 
-              {/* Editor & Controls */}
-              {activeRoom.status !== "unopened" && (
-                <>
-                  <div className={mobileTab === "editor" ? "contents" : "hidden lg:contents"}>
+                  <div className="min-w-0">
+                    <div className={mobileTab === "editor" ? "flex flex-col gap-3" : "hidden xl:flex xl:flex-col xl:gap-3"}>
                       <CodeEditor
                         value={currentCode}
                         onChange={handleCodeChange}
@@ -404,6 +413,7 @@ export function PlayPage() {
                       <RunBar
                         onRun={handleRunCode}
                         isRunning={isRunning}
+                        runPhase={runPhase}
                         isRateLimited={isRateLimited}
                         cooldownMs={cooldownMs}
                         onHint={handleRequestHint}
@@ -414,22 +424,17 @@ export function PlayPage() {
                         disabled={!isRoomInteractive}
                         error={runError}
                       />
-                  </div>
+                    </div>
 
-                  {/* Test Results Output */}
-                  <div className={mobileTab === "results" ? "block" : "hidden lg:block"}>
-                    <TestResults result={result} />
+                    <div className={mobileTab === "results" ? "mt-3 block" : "mt-3 hidden xl:block"}>
+                      <TestResults result={result} />
+                    </div>
                   </div>
-
-                  {/* Revealed Hints */}
-                  <div className={mobileTab === "editor" || mobileTab === "results" ? "block" : "hidden lg:block"}>
-                    <HintPanel room={activeRoom} hints={currentHints} />
-                  </div>
-                </>
+                </div>
               )}
             </>
           )}
-        </main>
+        </section>
       </div>
 
       {/* Final Lock Modal */}
@@ -441,6 +446,7 @@ export function PlayPage() {
         escaped={gameState.team.escaped}
         error={finalError}
       />
+      </div>
     </div>
   );
 }

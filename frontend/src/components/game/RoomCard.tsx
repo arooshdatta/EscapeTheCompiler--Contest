@@ -1,4 +1,4 @@
-import { Clock, Play, Sparkles } from "lucide-react";
+import { Clock3, Play, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,12 +24,12 @@ export function RoomCard({
   const isClosed = room.status === "closed";
 
   return (
-    <Card className="relative overflow-hidden border-line bg-surface/90">
+    <Card className="relative overflow-hidden rounded-xl border-line bg-surface p-4 sm:p-5">
       {/* Top Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="mono-label text-accent">ROOM 0{room.number}</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-lavender">ROOM 0{room.number} // {room.topic}</span>
             <Badge
               variant={
                 isSolved
@@ -63,21 +63,23 @@ export function RoomCard({
       <div className="mt-4">
         {isUnopened ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-elevated/40 p-6 text-center">
-            <Clock size={32} className="mb-2 text-warn opacity-80" />
+            <div className="mb-1 grid h-12 w-12 place-items-center rounded-full border border-warn/30 bg-warn/10 text-warn">
+              <Clock3 size={23} aria-hidden="true" />
+            </div>
             <h3 className="font-display text-base font-semibold text-ink">
               Ready to enter {room.title}?
             </h3>
-            <p className="mt-1 max-w-md text-xs text-muted">
+            <p className="mt-1 max-w-md text-sm leading-6 text-muted">
               Opening this room starts a strict 15-minute timer. Solved within 10 minutes awards a +30 speed bonus!
             </p>
             <Button
-              className="mt-4"
+              className="mt-4 shadow-[0_0_22px_-5px_rgba(139,92,246,0.6)]"
               variant="primary"
               onClick={onOpenRoom}
               disabled={isOpening}
             >
               <Play size={15} />
-              {isOpening ? "Opening room…" : "Open Room (Start 15m Timer)"}
+              {isOpening ? "Opening room…" : "Open Room · Start 15m Timer"}
             </Button>
           </div>
         ) : (

@@ -18,9 +18,9 @@ export function RoomRail({
 }: RoomRailProps) {
   return (
     <nav className={cn("flex flex-col gap-2", className)} aria-label="Room selection">
-      <div className="mb-1 flex items-center justify-between px-2">
-        <span className="mono-label text-[10px] text-faint">ROOMS (5)</span>
-        <span className="mono-label text-[10px] text-accent">
+      <div className="mb-1 flex items-center justify-between px-1">
+        <span className="mono-label text-[10px] text-faint">ROOM RAIL (5)</span>
+        <span className="font-mono text-[10px] tabular-nums text-lavender">
           {rooms.filter((r) => r.status === "solved").length} / 5 SOLVED
         </span>
       </div>
@@ -33,19 +33,23 @@ export function RoomRail({
 
         let statusText = "UNOPENED";
         let statusColor = "text-faint";
+        let statusBadge = "border-line bg-inset";
         let Icon = Lock;
 
         if (isSolved) {
           statusText = "SOLVED";
           statusColor = "text-success";
+          statusBadge = "border-success/30 bg-success/10";
           Icon = CheckCircle2;
         } else if (isOpen) {
           statusText = "OPEN";
           statusColor = "text-warn";
+          statusBadge = "border-warn/30 bg-warn/10";
           Icon = Clock;
         } else if (isClosed) {
           statusText = "CLOSED";
           statusColor = "text-danger";
+          statusBadge = "border-danger/30 bg-danger/10";
           Icon = XCircle;
         }
 
@@ -55,10 +59,12 @@ export function RoomRail({
             type="button"
             onClick={() => onSelectRoom(room.id)}
             className={cn(
-              "group relative flex w-full items-center justify-between rounded-xl border p-3 text-left transition-all",
+              "group relative flex w-full items-center justify-between gap-2 rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender",
               isSelected
-                ? "border-accent/50 bg-elevated shadow-[0_0_15px_-3px_rgba(139,92,246,0.15)] ring-1 ring-accent/30"
-                : "border-line bg-surface/80 hover:border-line-strong hover:bg-elevated/70",
+                ? "border-accent bg-elevated shadow-[0_0_18px_-5px_rgba(139,92,246,0.35)]"
+                : isSolved
+                  ? "border-success/30 bg-surface hover:border-success/60"
+                  : "border-line bg-surface hover:border-lavender/40 hover:bg-elevated",
             )}
           >
             {/* Left Accent indicator when selected */}
@@ -68,26 +74,21 @@ export function RoomRail({
 
             <div className="flex items-center gap-3">
               <span
-                className={cn(
-                  "flex h-7 w-7 items-center justify-center rounded-lg font-mono text-xs font-bold",
-                  isSelected
-                    ? "bg-accent/20 text-accent"
-                    : "bg-surface text-muted border border-line",
-                )}
+                className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold tabular-nums", isSelected ? "border-accent bg-accent-dim text-accent-ink" : isSolved ? "border-success/30 bg-success/10 text-success" : "border-line bg-inset text-muted")}
               >
                 0{room.number}
               </span>
               <div>
-                <p className="font-display text-sm font-semibold text-ink group-hover:text-accent transition-colors">
+                <p className="truncate font-display text-sm font-semibold text-ink transition-colors group-hover:text-lavender">
                   {room.title}
                 </p>
-                <p className="text-[11px] text-muted">{room.topic}</p>
+                <p className="truncate text-[10px] text-muted">{room.topic}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 font-mono text-[11px]">
-              <Icon size={13} className={statusColor} />
-              <span className={statusColor}>{statusText}</span>
+            <div className={cn("flex shrink-0 items-center gap-1 rounded border px-1.5 py-1 font-mono text-[9px]", statusBadge, statusColor)}>
+              <Icon size={12} aria-hidden="true" />
+              <span>{statusText}</span>
             </div>
           </button>
         );

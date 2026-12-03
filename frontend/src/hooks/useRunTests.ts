@@ -9,10 +9,13 @@ const MIN_INTERVAL_MS = 1500;
 export function useRunTests(token: string | null) {
   const queryClient = useQueryClient();
   const [isRunning, setIsRunning] = useState(false);
+  const [runPhase, setRunPhase] = useState<"idle" | "queued" | "running">("idle");
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cooldownMs, setCooldownMs] = useState(0);
   const lastRunTimeRef = useRef<number>(0);
+  const isRunningRef = useRef(false);
+  const phaseTimerRef = useRef<number | null>(null);
 
   // Cooldown countdown timer
   useEffect(() => {
@@ -26,6 +29,7 @@ export function useRunTests(token: string | null) {
 
   const run = useCallback(
     async (roomId: string, code: string, language: string = "javascript") => {
+      if (isRunningRef.current) return null;
       if (!token) {
         setError("You are not signed in. Please sign in again.");
         return null;
@@ -39,7 +43,10 @@ export function useRunTests(token: string | null) {
       }
 
       setError(null);
+      isRunningRef.current = true;
       setIsRunning(true);
+      setRunPhase("queued");
+      phaseTimerRef.current = window.setTimeout(() => setRunPhase("running"), 700);
       lastRunTimeRef.current = now;
       setCooldownMs(MIN_INTERVAL_MS);
 
@@ -66,7 +73,13 @@ export function useRunTests(token: string | null) {
         setError(message);
         return null;
       } finally {
+        if (phaseTimerRef.current !== null) {
+          window.clearTimeout(phaseTimerRef.current);
+          phaseTimerRef.current = null;
+        }
+        isRunningRef.current = false;
         setIsRunning(false);
+        setRunPhase("idle");
       }
     },
     [token, queryClient],
@@ -80,6 +93,7 @@ export function useRunTests(token: string | null) {
   return {
     run,
     isRunning,
+    runPhase,
     result,
     error,
     clearResult,
