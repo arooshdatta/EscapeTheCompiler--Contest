@@ -147,6 +147,16 @@ def test_registration_retries_unique_team_code_collision(client, monkeypatch):
     assert second.json()["team_code"] == "A0B1"
 
 
+def test_organizer_rejects_duplicate_team_codes(client, organizer_auth):
+    payload = {"code": "DUPL", "name": "First", "members": []}
+    first = client.post("/api/admin/teams", json=payload, headers=organizer_auth)
+    duplicate = client.post("/api/admin/teams", json=payload, headers=organizer_auth)
+
+    assert first.status_code == 200, first.text
+    assert duplicate.status_code == 409
+    assert duplicate.json()["code"] == "team_exists"
+
+
 def test_missing_team_and_wrong_pin_have_same_error(client, auth):
     auth()
     wrong_pin = client.post(
@@ -234,6 +244,36 @@ def test_room_open_and_run_are_blocked_before_event_start(client, auth, repo):
     )
     assert opened.status_code == run.status_code == 403
     assert opened.json()["code"] == run.json()["code"] == "not_started"
+
+
+def test_python_code_execution_does_not_inherit_application_secrets(client, auth):
+    headers = auth()
+    code = '''
+import os
+
+def eval_postfix(tokens):
+    return {
+        "jwt": os.environ.get("JWT_SECRET"),
+        "supabase_key": os.environ.get("SUPABASE_SECRET_KEY"),
+        "supabase_url": os.environ.get("SUPABASE_URL"),
+        "organizer_passcode": os.environ.get("ORGANIZER_PASSCODE"),
+    }
+'''
+
+    response = client.post(
+        "/api/game/rooms/stack/run",
+        json={"code": code, "language": "python"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    samples = response.json()["cases"][:2]
+    assert all(case["actual"] == {
+        "jwt": None,
+        "supabase_key": None,
+        "supabase_url": None,
+        "organizer_passcode": None,
+    } for case in samples)
 
 
 def test_organizer_can_start_pause_and_resume_event(client, repo, organizer_auth):

@@ -1,32 +1,59 @@
+"""Shared fixtures with explicit, isolated test-only application settings."""
+
 import os
 
 ORGANIZER_PASSCODE = "test-organizer-passcode"
 PASSCODE = "EVENT-ACCESS"
 TEAM_PIN = "123456"
-os.environ["JWT_SECRET"] = "test-secret-at-least-thirty-two-bytes-long"
-os.environ["REPOSITORY"] = "memory"
-os.environ["RUNNER_MODE"] = "local"
-os.environ["ORGANIZER_PASSCODE"] = ORGANIZER_PASSCODE
-os.environ["FINAL_CODE"] = "7281"
-os.environ["FINAL_WORD"] = "NEXUS"
+TEST_JWT_SECRET = "test-secret-at-least-thirty-two-bytes-long"
+TEST_SUPABASE_SECRET = "test-only-supabase-secret-never-inherited"
+
+# The FastAPI app and its cached settings are imported below, so configure the
+# test environment first. These credentials are intentionally unusable outside
+# the in-memory test repository.
+os.environ.update(
+    {
+        "JWT_SECRET": TEST_JWT_SECRET,
+        "REPOSITORY": "memory",
+        "RUNNER_MODE": "local",
+        "RUNNER_URL": "",
+        "ORGANIZER_PASSCODE": ORGANIZER_PASSCODE,
+        "FINAL_CODE": "7281",
+        "FINAL_WORD": "NEXUS",
+        "SUPABASE_URL": "https://test-only.invalid",
+        "SUPABASE_SECRET_KEY": TEST_SUPABASE_SECRET,
+    }
+)
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.clock import utcnow
+from app.config import Settings, get_settings
 from app.deps import get_repository
 from app.main import app
 from app.memory_repository import MemoryRepository
 from app.security import hash_passcode
 
-# Hashing is deliberately slow; do it once for every test run.
-PASSCODE_HASH = hash_passcode(PASSCODE)
+get_settings.cache_clear()
+
+
+@pytest.fixture(scope="session")
+def test_settings() -> Settings:
+    """The explicit test settings used to configure app and auth fixtures."""
+    return get_settings()
+
+
+@pytest.fixture(scope="session")
+def join_code_hash() -> str:
+    # Hashing is deliberately slow; calculate the shared event join code once.
+    return hash_passcode(PASSCODE)
 
 
 @pytest.fixture
-def repo() -> MemoryRepository:
+def repo(join_code_hash) -> MemoryRepository:
     repository = MemoryRepository()
-    event = repository.create_event("test", "Test event", PASSCODE_HASH, 90 * 60, 15 * 60)
+    event = repository.create_event("test", "Test event", join_code_hash, 90 * 60, 15 * 60)
     event.starts_at = utcnow()
     repository.save_event(event)
     return repository
@@ -35,13 +62,17 @@ def repo() -> MemoryRepository:
 @pytest.fixture
 def client(repo):
     app.dependency_overrides[get_repository] = lambda: repo
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()
 
 
 @pytest.fixture
 def auth(client):
+    """Register and log in a team with the same explicit test credentials."""
+
     def login(name: str = "Null Pointer Exception", members=None):
         registration = client.post(
             "/api/auth/register",
@@ -67,9 +98,10 @@ def auth(client):
 
 
 @pytest.fixture
-def organizer_auth(client):
+def organizer_auth(client, test_settings):
     response = client.post(
-        "/api/auth/organizer", json={"passcode": ORGANIZER_PASSCODE}
+        "/api/auth/organizer",
+        json={"passcode": test_settings.organizer_passcode},
     )
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['token']}"}
