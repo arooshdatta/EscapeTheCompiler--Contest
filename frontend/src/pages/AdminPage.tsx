@@ -245,6 +245,12 @@ export function AdminPage() {
               {isLoggingIn ? "Verifying…" : "Access Console"}
             </Button>
           </form>
+          <Link
+            to="/"
+            className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors hover:border-lavender/50 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          >
+            ← Back to Home
+          </Link>
         </Card>
       </div>
     );
