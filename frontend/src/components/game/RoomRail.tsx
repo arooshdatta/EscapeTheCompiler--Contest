@@ -1,11 +1,13 @@
 import { CheckCircle2, Clock, Lock, XCircle } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { TimerPill } from "@/components/game/TimerPill";
 import type { RoomState } from "@/types/api";
 
 export interface RoomRailProps {
   rooms: RoomState[];
   activeRoomId: string;
+  serverTime?: string;
   onSelectRoom: (roomId: string) => void;
   className?: string;
 }
@@ -13,6 +15,7 @@ export interface RoomRailProps {
 export function RoomRail({
   rooms,
   activeRoomId,
+  serverTime,
   onSelectRoom,
   className,
 }: RoomRailProps) {
@@ -29,7 +32,7 @@ export function RoomRail({
         const isSelected = room.id === activeRoomId;
         const isSolved = room.status === "solved";
         const isOpen = room.status === "open";
-        const isClosed = room.status === "closed";
+        const isClosed = room.status === "closed" || room.status === "expired";
 
         let statusText = room.locked ? "LOCKED" : "UNOPENED";
         let statusColor = "text-faint";
@@ -52,7 +55,7 @@ export function RoomRail({
           statusBadge = "border-warn/30 bg-warn/10";
           Icon = Clock;
         } else if (isClosed) {
-          statusText = "CLOSED";
+          statusText = "EXPIRED";
           statusColor = "text-danger";
           statusBadge = "border-danger/30 bg-danger/10";
           Icon = XCircle;
@@ -92,9 +95,20 @@ export function RoomRail({
               </div>
             </div>
 
-            <div className={cn("flex shrink-0 items-center gap-1 rounded border px-1.5 py-1 font-mono text-[9px]", statusBadge, statusColor)}>
-              <Icon size={12} aria-hidden="true" />
-              <span>{statusText}</span>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <div className={cn("flex items-center gap-1 rounded border px-1.5 py-1 font-mono text-[9px]", statusBadge, statusColor)}>
+                <Icon size={12} aria-hidden="true" />
+                <span>{statusText}</span>
+              </div>
+              {isSelected && isOpen && room.room_deadline && (
+                <TimerPill
+                  label=""
+                  deadline={room.room_deadline}
+                  serverTime={serverTime}
+                  size="sm"
+                  className="h-6 gap-1 rounded-md px-1.5 text-[10px]"
+                />
+              )}
             </div>
           </button>
         );

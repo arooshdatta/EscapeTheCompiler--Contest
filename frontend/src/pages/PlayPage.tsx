@@ -60,6 +60,7 @@ export function PlayPage() {
   const [activeLanguage, setActiveLanguage] = useState<SupportedLanguage>("javascript");
   const [editorCodes, setEditorCodes] = useState<Record<string, string>>({});
   const [isOpeningRoom, setIsOpeningRoom] = useState(false);
+  const [isReattemptingRoom, setIsReattemptingRoom] = useState(false);
   const [isTakingHint, setIsTakingHint] = useState(false);
   const [isFinalLockOpen, setIsFinalLockOpen] = useState(false);
   const [isSubmittingFinal, setIsSubmittingFinal] = useState(false);
@@ -205,6 +206,25 @@ export function PlayPage() {
       setIsOpeningRoom(false);
     }
   }, [token, activeRoom, queryClient]);
+
+  const handleReattemptRoom = useCallback(async () => {
+    if (!token || !activeRoom) return;
+    setActionError("");
+    setIsReattemptingRoom(true);
+    try {
+      const nextState = await api.reattemptRoom(token, activeRoom.id);
+      focusedRoomRef.current = activeRoom.id;
+      queryClient.setQueryData(["game-state", token], nextState);
+      clearResult();
+      toast.success("Room timer restarted", {
+        description: "50 pts deducted. You have a fresh 15-minute attempt.",
+      });
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not reattempt this room.");
+    } finally {
+      setIsReattemptingRoom(false);
+    }
+  }, [token, activeRoom, queryClient, clearResult]);
 
   // Execute test run
   const handleRunCode = useCallback(async () => {
@@ -429,6 +449,7 @@ export function PlayPage() {
             <RoomRail
               rooms={gameState.rooms}
               activeRoomId={activeRoom?.id ?? "debug"}
+              serverTime={gameState.server_time}
               onSelectRoom={(id) => {
                 handleSelectRoom(id);
                 setMobileTab("editor");
@@ -455,7 +476,9 @@ export function PlayPage() {
                   room={activeRoom}
                   serverTime={gameState.server_time}
                   onOpenRoom={handleOpenRoom}
+                  onReattemptRoom={handleReattemptRoom}
                   isOpening={isOpeningRoom}
+                  isReattempting={isReattemptingRoom}
                 />
               ) : (
                 <div className="grid min-w-0 items-start gap-4 xl:items-stretch xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:gap-5">
@@ -466,7 +489,9 @@ export function PlayPage() {
                       room={activeRoom}
                       serverTime={gameState.server_time}
                       onOpenRoom={handleOpenRoom}
+                      onReattemptRoom={handleReattemptRoom}
                       isOpening={isOpeningRoom}
+                      isReattempting={isReattemptingRoom}
                       className="xl:shrink-0 xl:border-0 xl:bg-transparent xl:shadow-none"
                     />
                     <HintPanel

@@ -1,4 +1,4 @@
-import { Clock3, Lock, Play, Sparkles } from "lucide-react";
+import { AlertTriangle, Clock3, Lock, Play, RotateCcw, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,9 @@ export interface RoomCardProps {
   room: RoomState;
   serverTime: string;
   onOpenRoom: () => void;
+  onReattemptRoom: () => void;
   isOpening?: boolean;
+  isReattempting?: boolean;
   className?: string;
 }
 
@@ -19,13 +21,15 @@ export function RoomCard({
   room,
   serverTime,
   onOpenRoom,
+  onReattemptRoom,
   isOpening = false,
+  isReattempting = false,
   className,
 }: RoomCardProps) {
   const isUnopened = room.status === "unopened";
   const isLocked = room.locked;
   const isSolved = room.status === "solved";
-  const isClosed = room.status === "closed";
+  const isExpired = room.status === "closed" || room.status === "expired";
 
   return (
     <Card className={cn("relative overflow-hidden rounded-xl border-line bg-surface p-4 sm:p-5", className)}>
@@ -38,14 +42,14 @@ export function RoomCard({
               variant={
                 isSolved
                   ? "success"
-                  : isClosed
+                  : isExpired
                     ? "danger"
                     : isUnopened
                       ? "muted"
                       : "warn"
               }
             >
-              {room.status.toUpperCase()}
+              {isExpired ? "EXPIRED" : room.status.toUpperCase()}
             </Badge>
           </div>
           <h2 className="mt-2 font-display text-2xl font-semibold text-ink">
@@ -115,12 +119,35 @@ export function RoomCard({
               </div>
             )}
 
-            {isClosed && (
-              <div className="mt-3 flex items-center justify-between rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-xs text-danger">
-                <span>Room expired (15m elapsed). No points awarded.</span>
-                <span className="font-mono font-bold tracking-wider">
-                  PIECE REVEALED: {room.code_piece}
-                </span>
+            {isExpired && (
+              <div className="mt-4 rounded-xl border border-danger/40 bg-gradient-to-br from-danger/10 via-surface to-violet/10 p-4 shadow-[0_0_24px_-12px_rgba(255,84,73,0.6)] sm:p-5">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-danger/30 bg-danger/10 text-danger">
+                      <AlertTriangle size={18} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-base font-semibold text-ink">15-minute timer expired</h3>
+                      <p className="mt-1 max-w-lg text-sm leading-6 text-muted">
+                        Reattempt this room with a fresh timer. Your team score will decrease by 50 points.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    variant="primary"
+                    onClick={onReattemptRoom}
+                    disabled={isReattempting}
+                    className="shrink-0"
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                    {isReattempting ? "Restarting timer…" : "Reattempt Room (-50 pts)"}
+                  </Button>
+                </div>
+                {room.code_piece && (
+                  <p className="mt-4 border-t border-danger/20 pt-3 font-mono text-xs font-bold tracking-wider text-danger">
+                    ROOM FRAGMENT REVEALED: {room.code_piece}
+                  </p>
+                )}
               </div>
             )}
           </div>

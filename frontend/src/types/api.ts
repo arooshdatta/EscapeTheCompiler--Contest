@@ -1,4 +1,4 @@
-export type RoomStatus = "unopened" | "open" | "solved" | "closed";
+export type RoomStatus = "unopened" | "open" | "solved" | "closed" | "expired";
 export type TeamStatus = "racing" | "escaped" | "expired";
 export type SupportedLanguage = "javascript" | "python" | "cpp" | "java";
 

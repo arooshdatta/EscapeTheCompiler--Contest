@@ -14,6 +14,7 @@ import {
   Pause,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -263,7 +264,13 @@ export function AdminPage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+          <Link
+            to="/"
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors hover:border-lavender/50 hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+          >
+            <span aria-hidden="true">←</span> Back to Home
+          </Link>
           <div className="text-right text-xs text-muted">
             <div>{event?.starts_at ? (event.paused_at ? "Event paused" : "Event running") : "Waiting to start"}</div>
           </div>

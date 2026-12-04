@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/format";
 
 export interface TimerPillProps {
-  label: string;
+  label?: string;
   deadline: string | null | undefined;
   serverTime: string | null | undefined;
   className?: string;
@@ -49,7 +49,7 @@ export function TimerPill({
       )}
     >
       <Clock size={isSmall ? 13 : 15} className="shrink-0 text-faint" />
-      <span className="mono-label text-[10px] text-muted">{label}</span>
+      {label && <span className="mono-label text-[10px] text-muted">{label}</span>}
       <span className={cn("timer-digits font-mono font-bold tracking-wider", digitColor)}>
         {formatClock(remaining)}
       </span>
