@@ -96,6 +96,7 @@ def _team_from_row(row: dict) -> Team:
         created_at=from_iso(row.get("created_at")),
         failed_logins=row.get("failed_logins") or 0,
         locked_until=from_iso(row.get("locked_until")),
+        reattempt_penalty=row.get("reattempt_penalty") or 0,
     )
 
 
@@ -322,6 +323,7 @@ class SupabaseRepository:
                 "status": team.status,
                 "failed_logins": team.failed_logins,
                 "locked_until": to_iso(team.locked_until),
+                "reattempt_penalty": team.reattempt_penalty,
             }
         ).eq("id", team.id).execute()
         invalidate_read_cache(self)

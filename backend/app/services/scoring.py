@@ -4,7 +4,7 @@
      +30  solved within 10 minutes of opening it
      -20  each hint used
      +50  escaped the system
-       0  floor, a team can never go negative
+     0  floor on the base game score; reattempt penalties may make totals negative
 
 A room solved after its own 15-minute window is worth nothing, even though the
 server normally prevents that from happening at all.
@@ -33,7 +33,12 @@ class Score:
     total: int
 
 
-def score_for(progress_rows: list[Progress], escaped: bool, room_seconds: int) -> Score:
+def score_for(
+    progress_rows: list[Progress],
+    escaped: bool,
+    room_seconds: int,
+    reattempt_penalty: int = 0,
+) -> Score:
     solved_rooms = 0
     solved_points = 0
     speed_bonus = 0
@@ -56,7 +61,7 @@ def score_for(progress_rows: list[Progress], escaped: bool, room_seconds: int) -
     hint_penalty = HINT_COST * hints_used
     escape_bonus = ESCAPE_BONUS if escaped else 0
 
-    total = solved_points + speed_bonus - hint_penalty + escape_bonus
+    total = max(0, solved_points + speed_bonus - hint_penalty + escape_bonus) - reattempt_penalty
 
     return Score(
         solved_rooms=solved_rooms,
@@ -65,5 +70,5 @@ def score_for(progress_rows: list[Progress], escaped: bool, room_seconds: int) -
         speed_bonus=speed_bonus,
         hint_penalty=hint_penalty,
         escape_bonus=escape_bonus,
-        total=max(0, total),
+        total=total,
     )

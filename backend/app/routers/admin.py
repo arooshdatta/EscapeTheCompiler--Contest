@@ -45,6 +45,7 @@ def _reset_team(repo: Repository, team: Team) -> Team:
     team.status = "racing"
     team.final_attempts = 0
     team.final_last_attempt_at = None
+    team.reattempt_penalty = 0
     repo.save_team(team)
     repo.reset_final_attempts(team.id)
     return team

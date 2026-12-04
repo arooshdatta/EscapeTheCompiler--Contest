@@ -315,6 +315,47 @@ def test_focus_and_pause_are_noops_for_inactive_room_or_event_states(client, aut
     assert paused_focus.status_code == paused.status_code == 200
 
 
+def test_expired_room_can_be_reattempted_with_fresh_timer_and_negative_score(client, auth, repo):
+    headers = auth()
+    team = repo.find_team(repo.get_active_event().id, auth.team_code)
+    not_expired = client.post("/api/game/rooms/debug/reattempt", headers=headers)
+    assert not_expired.status_code == 409
+
+    locked = client.post("/api/game/rooms/stack/reattempt", headers=headers)
+    assert locked.status_code == 403
+
+    expired_at = utcnow() - timedelta(minutes=15)
+    repo.save_progress(
+        Progress(
+            team_id=team.id,
+            room_id="debug",
+            opened_at=expired_at,
+            timed_out=True,
+            elapsed_seconds=15 * 60,
+        )
+    )
+
+    response = client.post("/api/game/rooms/debug/reattempt", headers=headers)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    debug = next(room for room in body["rooms"] if room["id"] == "debug")
+    assert debug["status"] == "open"
+    assert debug["elapsed_seconds"] == 0
+    assert debug["active_since"] is not None
+    assert body["team"]["score"] == -50
+
+    # Reattempt deductions remain effective below zero.
+    progress = repo.get_progress(team.id, "debug")
+    progress.active_since = None
+    progress.timed_out = True
+    progress.elapsed_seconds = 15 * 60
+    repo.save_progress(progress)
+    second = client.post("/api/game/rooms/debug/reattempt", headers=headers)
+    assert second.status_code == 200, second.text
+    assert second.json()["team"]["score"] == -100
+
+
 def test_python_code_execution_does_not_inherit_application_secrets(client, auth):
     headers = auth()
     solve_debug(client, headers)

@@ -101,7 +101,9 @@ def _ensure_racing(team: Team, event: Event, now: datetime) -> None:
 
 
 def _score(team: Team, progress: dict[str, Progress], event: Event) -> scoring.Score:
-    return scoring.score_for(list(progress.values()), team.escaped, event.room_seconds)
+    return scoring.score_for(
+        list(progress.values()), team.escaped, event.room_seconds, team.reattempt_penalty
+    )
 
 
 def team_out(team: Team, score: int) -> TeamOut:
@@ -283,6 +285,36 @@ def open_room(repo: Repository, team: Team, room_id: str) -> GameState:
         focus_room(repo, team, room.id)
 
     return get_state(repo, team)
+
+
+def reattempt_room(repo: Repository, team: Team, room_id: str) -> GameState:
+    room = get_room(room_id)
+    team, event, progress, now = _prepare(repo, team)
+    _ensure_unlocked(room.id, progress)
+    _ensure_racing(team, event, now)
+
+    current = progress.get(room.id)
+    if timers.room_status(current, event, now) != "closed":
+        raise ApiError(
+            "room_not_expired",
+            "This room can only be reattempted after its timer expires.",
+            status=409,
+        )
+
+    _freeze_active_progress(repo, progress, now, except_room=room.id)
+    if current is None:
+        raise ApiError("room_not_found", "Room progress was not found.", status=404)
+    current.opened_at = now
+    current.solved_at = None
+    current.timed_out = False
+    current.elapsed_seconds = 0
+    current.active_since = now
+    repo.save_progress(current)
+    progress[room.id] = current
+
+    team.reattempt_penalty += 50
+    repo.save_team(team)
+    return build_state(repo.get_team(team.id) or team, event, progress, utcnow())
 
 
 async def run_code(

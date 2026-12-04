@@ -27,7 +27,9 @@ def summary_for(
     team: Team, progress_rows: list[Progress], event: Event, now: datetime
 ) -> TeamSummary:
     by_room = {progress.room_id: progress for progress in progress_rows}
-    score = scoring.score_for(progress_rows, team.escaped, event.room_seconds)
+    score = scoring.score_for(
+        progress_rows, team.escaped, event.room_seconds, team.reattempt_penalty
+    )
 
     # A racing team's "elapsed" is simply how long it has been playing.
     elapsed_now = min(now, event.paused_at) if event.paused_at else now

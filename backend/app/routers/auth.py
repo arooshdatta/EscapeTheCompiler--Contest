@@ -34,7 +34,9 @@ INVALID_TEAM_LOGIN = "Team code or PIN is incorrect."
 def team_out(repo: Repository, team: Team) -> TeamOut:
     event = repo.get_event(team.event_id)
     room_seconds = event.room_seconds if event else 15 * 60
-    score = scoring.score_for(repo.list_progress(team.id), team.escaped, room_seconds)
+    score = scoring.score_for(
+        repo.list_progress(team.id), team.escaped, room_seconds, team.reattempt_penalty
+    )
     return TeamOut(
         id=team.id,
         code=team.code,

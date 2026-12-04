@@ -43,6 +43,7 @@ class Team:
     created_at: datetime | None = None
     failed_logins: int = 0
     locked_until: datetime | None = None
+    reattempt_penalty: int = 0
 
 
 @dataclass

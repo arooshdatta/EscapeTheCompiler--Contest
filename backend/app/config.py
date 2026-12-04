@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     supabase_secret_key: str = ""
 
     def model_post_init(self, __context) -> None:
+        if self.max_concurrent_runs < 1:
+            raise ValueError("MAX_CONCURRENT_RUNS must be at least 1.")
         if not self.supabase_service_role_key and self.supabase_secret_key:
             self.supabase_service_role_key = self.supabase_secret_key
         self.final_code = self.final_code.strip()
@@ -52,6 +54,7 @@ class Settings(BaseSettings):
     # Remote self-hosted runner is the default. Local compiler execution must be opted into.
     runner_url: str = ""
     runner_mode: str = "remote"
+    max_concurrent_runs: int = 4
 
     @property
     def cors_origin_list(self) -> list[str]:

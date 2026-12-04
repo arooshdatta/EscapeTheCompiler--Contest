@@ -28,6 +28,15 @@ def open_room(
     return game.open_room(repo, team, room_id)
 
 
+@router.post("/rooms/{room_id}/reattempt", response_model=GameState)
+def reattempt_room(
+    room_id: str,
+    team: Team = Depends(get_current_team),
+    repo: Repository = Depends(get_repository),
+) -> GameState:
+    return game.reattempt_room(repo, team, room_id)
+
+
 @router.post("/rooms/{room_id}/focus", response_model=GameState)
 def focus_room(
     room_id: str,
