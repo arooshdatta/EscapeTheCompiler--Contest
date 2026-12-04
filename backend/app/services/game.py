@@ -5,7 +5,8 @@ Each function returns the full new game state, so the frontend never has to
 guess what changed.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
+from math import ceil
 
 from app.clock import utcnow
 from app.config import get_settings
@@ -27,7 +28,7 @@ from app.schemas import (
 from app.services import code_runner, scoring, timers
 from app.services.js_runner import RunResult
 
-MIN_SECONDS_BETWEEN_RUNS = 1.5
+RUNS_PER_MINUTE_PER_TEAM = 15
 MAX_SUBMISSIONS_PER_ROOM = 100
 FINAL_LOCK_COOLDOWN_SECONDS = 3
 MAX_FINAL_ATTEMPTS = 20
@@ -440,15 +441,27 @@ def submit_final(repo: Repository, team: Team, code: str, word: str) -> FinalOut
 
 
 def _enforce_rate_limit(repo: Repository, team: Team, room_id: str, now: datetime) -> None:
-    last_run = repo.last_submission_at(team.id, room_id)
-    if last_run and (now - last_run).total_seconds() < MIN_SECONDS_BETWEEN_RUNS:
-        raise ApiError("too_fast", "Give it a second before running again.", status=429)
+    window_start = now - timedelta(minutes=1)
+    recent_count, oldest_recent = repo.recent_submission_window(team.id, window_start)
+    if recent_count >= RUNS_PER_MINUTE_PER_TEAM:
+        retry_after = (
+            max(1, ceil(60 - (now - oldest_recent).total_seconds()))
+            if oldest_recent is not None
+            else 60
+        )
+        raise ApiError(
+            "run_rate_limited",
+            "Run limit reached. Try again when your team's 60-second window resets.",
+            status=429,
+            headers={"Retry-After": str(retry_after)},
+        )
 
     if repo.count_submissions(team.id, room_id) >= MAX_SUBMISSIONS_PER_ROOM:
         raise ApiError(
             "too_many_runs",
             "You have run this room too many times. Ask an organizer for help.",
             status=429,
+            headers={"Retry-After": "60"},
         )
 
 

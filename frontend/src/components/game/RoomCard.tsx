@@ -1,9 +1,10 @@
-import { Clock3, Play, Sparkles } from "lucide-react";
+import { Clock3, Lock, Play, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TimerPill } from "@/components/game/TimerPill";
+import { cn } from "@/lib/cn";
 import type { RoomState } from "@/types/api";
 
 export interface RoomCardProps {
@@ -11,6 +12,7 @@ export interface RoomCardProps {
   serverTime: string;
   onOpenRoom: () => void;
   isOpening?: boolean;
+  className?: string;
 }
 
 export function RoomCard({
@@ -18,13 +20,15 @@ export function RoomCard({
   serverTime,
   onOpenRoom,
   isOpening = false,
+  className,
 }: RoomCardProps) {
   const isUnopened = room.status === "unopened";
+  const isLocked = room.locked;
   const isSolved = room.status === "solved";
   const isClosed = room.status === "closed";
 
   return (
-    <Card className="relative overflow-hidden rounded-xl border-line bg-surface p-4 sm:p-5">
+    <Card className={cn("relative overflow-hidden rounded-xl border-line bg-surface p-4 sm:p-5", className)}>
       {/* Top Header */}
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div>
@@ -61,7 +65,17 @@ export function RoomCard({
 
       {/* Content */}
       <div className="mt-4">
-        {isUnopened ? (
+        {isUnopened && isLocked ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-elevated/40 p-6 text-center">
+            <div className="mb-2 grid h-12 w-12 place-items-center rounded-full border border-line bg-inset text-muted">
+              <Lock size={22} aria-hidden="true" />
+            </div>
+            <h3 className="font-display text-base font-semibold text-ink">Room locked</h3>
+            <p className="mt-1 max-w-md text-sm leading-6 text-muted">
+              Solve the previous room first to unlock this room.
+            </p>
+          </div>
+        ) : isUnopened ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-elevated/40 p-6 text-center">
             <div className="mb-1 grid h-12 w-12 place-items-center rounded-full border border-warn/30 bg-warn/10 text-warn">
               <Clock3 size={23} aria-hidden="true" />
@@ -85,7 +99,7 @@ export function RoomCard({
         ) : (
           <div>
             <p className="mono-label mb-1.5 text-muted">MISSION PROMPT</p>
-            <div className="rounded-xl border border-line bg-inset p-4 font-sans text-sm leading-relaxed text-ink/90">
+            <div className="rounded-xl border border-line bg-inset p-4 font-sans text-base leading-7 [word-spacing:0.06em] text-ink/90">
               {room.prompt}
             </div>
 

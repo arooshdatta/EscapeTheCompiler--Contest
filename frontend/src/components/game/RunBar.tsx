@@ -55,7 +55,7 @@ export function RunBar({
             : isRateLimited
               ? `Wait (${cooldownSec}s)`
               : <><Play size={15} />Run Tests</>}
-          {!isRunning && !isRateLimited && <kbd className="ml-1 rounded border border-white/20 bg-black/10 px-1 py-0.5 font-mono text-[9px] text-white/90">Ctrl + ↵</kbd>}
+          {!isRunning && !isRateLimited && <kbd className="ml-1 rounded border border-white/20 bg-black/10 px-1 py-0.5 font-mono text-[9px] text-white/90">Ctrl / Cmd + Enter</kbd>}
         </Button>
 
         {/* Hint Button */}

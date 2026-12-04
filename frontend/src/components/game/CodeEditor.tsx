@@ -3,6 +3,7 @@ import { cpp } from "@codemirror/lang-cpp";
 import { java } from "@codemirror/lang-java";
 import { javascript } from "@codemirror/lang-javascript";
 import { python } from "@codemirror/lang-python";
+import { Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 
@@ -44,23 +45,25 @@ export function CodeEditor({
     else if (language === "java") langExt = java();
     else langExt = javascript();
 
-    const exts = [langExt, EditorView.lineWrapping];
-
-    if (onRun) {
-      exts.push(
-        keymap.of([
-          {
-            key: "Ctrl-Enter",
-            run: () => {
-              onRun();
-              return true;
-            },
-          },
-        ]),
-      );
-    }
-
-    return exts;
+    return [
+      langExt,
+      EditorView.lineWrapping,
+      ...(onRun
+        ? [
+            Prec.highest(
+              keymap.of([
+                {
+                  key: "Mod-Enter",
+                  run: () => {
+                    onRun();
+                    return true;
+                  },
+                },
+              ]),
+            ),
+        ]
+        : []),
+    ];
   }, [language, onRun]);
 
   return (
@@ -92,7 +95,7 @@ export function CodeEditor({
           </span>
         )}
         <span className="hidden items-center gap-1 text-[10px] text-faint sm:inline-flex">
-          Press <kbd className="rounded-sm border border-line bg-inset px-1.5 py-0.5 font-mono text-[10px] text-lavender">Ctrl + ↵</kbd> to run
+          Press <kbd className="rounded-sm border border-line bg-inset px-1.5 py-0.5 font-mono text-[10px] text-lavender">Ctrl / Cmd + Enter</kbd> to run
         </span>
       </div>
       <CodeMirror

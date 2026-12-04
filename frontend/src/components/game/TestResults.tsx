@@ -7,10 +7,26 @@ import type { RunResult } from "@/types/api";
 export interface TestResultsProps {
   result: RunResult | null;
   roomId?: string;
+  responseError?: string | null;
   className?: string;
 }
 
-export function TestResults({ result, roomId, className }: TestResultsProps) {
+export function TestResults({ result, roomId, responseError, className }: TestResultsProps) {
+  if (result?.fatal && roomId !== "debug") {
+    return (
+      <section
+        role="alert"
+        className={cn("panel rounded-xl border border-danger/40 bg-danger/10 p-5 text-danger", className)}
+      >
+        <div className="flex items-center gap-2 font-display text-base font-semibold">
+          <AlertTriangle size={18} /> Code evaluation failed
+        </div>
+        <p className="mt-2 whitespace-pre-wrap font-mono text-sm">{result.fatal}</p>
+        {responseError && <p className="mt-3 border-t border-danger/20 pt-3 text-sm">{responseError}</p>}
+      </section>
+    );
+  }
+
   if (roomId === "debug") {
     const remaining = result?.remaining_errors;
     return (
@@ -28,11 +44,19 @@ export function TestResults({ result, roomId, className }: TestResultsProps) {
         <p className="mt-2 max-w-sm font-mono text-xs text-muted" aria-live="polite">
           {result?.summary_message ?? "Run the diagnostic to begin."}
         </p>
+        {responseError && <p role="alert" className="mt-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger">{responseError}</p>}
       </section>
     );
   }
 
   if (!result) {
+    if (responseError) {
+      return (
+        <div role="alert" className={cn("panel rounded-xl border border-danger/40 bg-danger/10 p-4 font-mono text-sm text-danger", className)}>
+          {responseError}
+        </div>
+      );
+    }
     return (
       <div
         className={cn(
@@ -52,6 +76,7 @@ export function TestResults({ result, roomId, className }: TestResultsProps) {
 
   return (
     <div className={cn("panel overflow-hidden rounded-xl border-line bg-surface", className)}>
+      {responseError && <p role="alert" className="border-b border-danger/30 bg-danger/10 px-4 py-3 font-mono text-xs text-danger">{responseError}</p>}
       <div
         className={cn(
           "flex items-center justify-between border-b px-4 py-2.5 font-mono text-xs",
@@ -76,13 +101,6 @@ export function TestResults({ result, roomId, className }: TestResultsProps) {
           {allPassed ? "Room solved!" : "Revise code & re-run"}
         </span>
       </div>
-
-      {result.fatal && (
-        <div className="border-b border-danger/20 bg-danger/5 p-4 font-mono text-xs text-danger">
-          <p className="font-bold">Error:</p>
-          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap">{result.fatal}</pre>
-        </div>
-      )}
 
       <div className="divide-y divide-line/60 bg-surface">
         {result.cases.map((testCase) => {

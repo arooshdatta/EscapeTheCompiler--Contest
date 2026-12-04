@@ -53,6 +53,7 @@ export function PlayPage() {
   const [activeRoomId, setActiveRoomId] = useState<string>("debug");
   const activeRoomIdRef = useRef(activeRoomId);
   activeRoomIdRef.current = activeRoomId;
+  const runInFlightRef = useRef(false);
   const [activeLanguage, setActiveLanguage] = useState<SupportedLanguage>("javascript");
   const [editorCodes, setEditorCodes] = useState<Record<string, string>>({});
   const [isOpeningRoom, setIsOpeningRoom] = useState(false);
@@ -63,7 +64,7 @@ export function PlayPage() {
   const [finalError, setFinalError] = useState("");
   const [mobileTab, setMobileTab] = useState<string>("editor");
 
-  const { run, isRunning, runPhase, result, error: runError, clearResult, isRateLimited, cooldownMs } =
+  const { run, isRunning, runPhase, result, responseError, error: runError, clearResult, isRateLimited, cooldownMs } =
     useRunTests(token);
 
   useEffect(() => {
@@ -91,6 +92,7 @@ export function PlayPage() {
       gameState.rooms.find((r) => r.id === activeRoomId) ?? gameState.rooms[0]
     );
   }, [gameState, activeRoomId]);
+  const isRoomInteractive = activeRoom?.status === "open";
 
   // Load editor drafts from localStorage on mount / team change
   useEffect(() => {
@@ -179,17 +181,39 @@ export function PlayPage() {
 
   // Execute test run
   const handleRunCode = useCallback(async () => {
-    if (!activeRoom) return;
+    if (!activeRoom || !isRoomInteractive || runInFlightRef.current) return;
+    runInFlightRef.current = true;
     const draftKey = `${activeRoom.id}:${activeLanguage}`;
     const code =
       editorCodes[draftKey] ??
       (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined) ??
       getStarterCode(activeRoom, activeLanguage);
-    const res = await run(activeRoom.id, code, activeLanguage);
+    try {
+      const res = await run(activeRoom.id, code, activeLanguage);
       if (res && (res.remaining_errors === 0 || (res.total !== null && res.passed === res.total)) && res.state) {
-      queryClient.setQueryData(["game-state", token], res.state);
+        queryClient.setQueryData(["game-state", token], res.state);
+      }
+    } finally {
+      runInFlightRef.current = false;
     }
-  }, [activeRoom, activeLanguage, editorCodes, run, token, queryClient]);
+  }, [activeRoom, activeLanguage, editorCodes, run, token, queryClient, isRoomInteractive]);
+
+  useEffect(() => {
+    function onWindowKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.closest(".cm-editor")) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      if (!isRunning && !isRateLimited && isRoomInteractive) {
+        void handleRunCode();
+      }
+    }
+
+    window.addEventListener("keydown", onWindowKeyDown, { capture: true });
+    return () => window.removeEventListener("keydown", onWindowKeyDown, { capture: true });
+  }, [handleRunCode, isRunning, isRateLimited, isRoomInteractive]);
 
   // Request next hint
   const handleRequestHint = useCallback(async () => {
@@ -257,8 +281,10 @@ export function PlayPage() {
           return;
         }
       }
+      const roomChanged = roomId !== activeRoomIdRef.current;
+      activeRoomIdRef.current = roomId;
       setActiveRoomId(roomId);
-      clearResult();
+      if (roomChanged) clearResult();
     },
     [clearResult, token, queryClient],
   );
@@ -350,8 +376,6 @@ export function PlayPage() {
     (activeRoom && (editorCodes[draftKey] ?? (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined))) ??
     getStarterCode(activeRoom, activeLanguage);
   const currentHints = activeRoom?.hints ?? [];
-  const isRoomInteractive = activeRoom?.status === "open";
-
   return (
     <div className="relative isolate min-h-screen">
       <div aria-hidden="true" className="vault-dot-grid pointer-events-none fixed inset-0 z-0 opacity-80" />
@@ -380,13 +404,13 @@ export function PlayPage() {
       </div>
 
       {/* Main Layout Grid */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-5">
+      <div className="grid grid-cols-1 items-start gap-4 lg:items-stretch lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-5">
         {/* Left Column: Room Rail & Vault */}
         <aside className="flex flex-col gap-5">
           <div className={mobileTab === "rooms" ? "block" : "hidden lg:block"}>
             <RoomRail
               rooms={gameState.rooms}
-              activeRoomId={activeRoom?.id ?? "stack"}
+              activeRoomId={activeRoom?.id ?? "debug"}
               onSelectRoom={(id) => {
                 handleSelectRoom(id);
                 setMobileTab("editor");
@@ -416,15 +440,22 @@ export function PlayPage() {
                   isOpening={isOpeningRoom}
                 />
               ) : (
-                <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:gap-5">
-                  <div className={mobileTab === "editor" ? "flex min-w-0 flex-col gap-4" : "hidden xl:flex xl:min-w-0 xl:flex-col xl:gap-4"}>
+                <div className="grid min-w-0 items-start gap-4 xl:items-stretch xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:gap-5">
+                  <div className={mobileTab === "editor"
+                    ? "flex min-w-0 flex-col gap-4 xl:h-[min(72vh,760px)] xl:min-h-[540px] xl:overflow-y-auto xl:rounded-xl xl:border xl:border-line xl:bg-surface/70 xl:p-3"
+                    : "hidden xl:flex xl:min-w-0 xl:flex-col xl:gap-4 xl:h-[min(72vh,760px)] xl:min-h-[540px] xl:overflow-y-auto xl:rounded-xl xl:border xl:border-line xl:bg-surface/70 xl:p-3"}>
                     <RoomCard
                       room={activeRoom}
                       serverTime={gameState.server_time}
                       onOpenRoom={handleOpenRoom}
                       isOpening={isOpeningRoom}
+                      className="xl:shrink-0 xl:border-0 xl:bg-transparent xl:shadow-none"
                     />
-                    <HintPanel room={activeRoom} hints={currentHints} />
+                    <HintPanel
+                      room={activeRoom}
+                      hints={currentHints}
+                      className="xl:shrink-0 xl:border-0 xl:bg-transparent"
+                    />
                   </div>
 
                   <div className="min-w-0">
@@ -456,7 +487,7 @@ export function PlayPage() {
                     </div>
 
                     <div className={mobileTab === "results" ? "mt-3 block" : "mt-3 hidden xl:block"}>
-                      <TestResults result={result} roomId={activeRoom.id} />
+                      <TestResults result={result} roomId={activeRoom.id} responseError={responseError} />
                     </div>
                   </div>
                 </div>

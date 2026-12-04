@@ -198,6 +198,10 @@ class Repository(Protocol):
 
     def count_submissions(self, team_id: str, room_id: str) -> int: ...
 
+    def recent_submission_window(
+        self, team_id: str, since: datetime
+    ) -> tuple[int, datetime | None]: ...
+
     def count_submissions_for_team(self, team_id: str) -> int: ...
 
     def list_submissions(self, limit: int) -> list[Submission]: ...
@@ -496,6 +500,22 @@ class SupabaseRepository:
             .execute()
         )
         return result.count or 0
+
+    def recent_submission_window(
+        self, team_id: str, since: datetime
+    ) -> tuple[int, datetime | None]:
+        query = (
+            self.client.table("submissions")
+            .select("created_at", count="exact")
+            .eq("team_id", team_id)
+            .gte("created_at", to_iso(since))
+            .order("created_at")
+            .limit(1)
+        )
+        result = query.execute()
+        rows = result.data or []
+        oldest = from_iso(rows[0]["created_at"]) if rows else None
+        return result.count or 0, oldest
 
     def count_submissions_for_team(self, team_id: str) -> int:
         result = (

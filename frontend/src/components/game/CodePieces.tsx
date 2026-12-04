@@ -56,32 +56,32 @@ export function CodePieces({
       </div>
 
       {/* 5 Vault Slots */}
-      <div className="grid grid-cols-5 gap-2 sm:gap-3">
+      <div className="grid grid-cols-2 gap-3">
         {rooms.map((room) => {
           const isRevealed = Boolean(room.code_piece);
           return (
             <div
               key={room.id}
               className={cn(
-                "flex flex-col items-center justify-center rounded-xl border p-2 sm:p-3 text-center transition-all",
+                "flex min-h-32 min-w-0 flex-col rounded-xl border p-3 text-left transition-all",
                 isRevealed
-                  ? "border-accent/50 bg-accent/10 shadow-[0_0_15px_-4px_rgba(139,92,246,0.2)]"
+                  ? "border-accent/50 bg-accent/10 shadow-[0_0_18px_-4px_rgba(139,92,246,0.3)]"
                   : "border-line bg-inset text-faint",
               )}
             >
-              <span className="mono-label text-[9px] text-faint">
-                ROOM 0{room.number}
-              </span>
-              <div
-                className={cn(
-                  "mt-1 font-mono text-lg font-bold sm:text-2xl",
-                  isRevealed ? "text-accent" : "text-faint",
+              <div className="flex items-center justify-between gap-2">
+                <span className="mono-label text-[9px] text-faint">ROOM 0{room.number}</span>
+                {isRevealed ? (
+                  <Unlock size={14} className="shrink-0 text-accent" aria-label="Fragment unlocked" />
+                ) : (
+                  <Lock size={14} className="shrink-0 text-faint" aria-label="Fragment locked" />
                 )}
-              >
-                {isRevealed ? room.code_piece : "?"}
               </div>
-              <span className="mt-0.5 truncate text-[10px] text-muted">
-                {room.topic}
+              <p className="mt-2 min-h-9 break-words font-display text-xs font-semibold leading-5 text-ink">
+                {room.title}
+              </p>
+              <span className={cn("mt-auto pt-2 font-mono text-lg font-bold", isRevealed ? "text-accent" : "text-faint")}>
+                {isRevealed ? room.code_piece : "SEALED"}
               </span>
             </div>
           );

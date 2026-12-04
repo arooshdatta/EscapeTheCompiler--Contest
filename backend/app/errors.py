@@ -19,11 +19,18 @@ logger = logging.getLogger("uvicorn.error")
 class ApiError(Exception):
     """Custom exception for expected business/logic errors."""
 
-    def __init__(self, code: str, message: str, status: int = 400) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status: int = 400,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status = status
+        self.headers = headers or {}
 
 
 def install_error_handler(app: FastAPI) -> None:
@@ -34,6 +41,7 @@ def install_error_handler(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status,
             content={"code": exc.code, "message": exc.message},
+            headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)

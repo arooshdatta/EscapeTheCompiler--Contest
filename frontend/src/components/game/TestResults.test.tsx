@@ -60,4 +60,42 @@ describe("TestResults", () => {
     expect(markup).toContain("Actual");
     expect(markup).toContain("[&quot;2&quot;,&quot;3&quot;,&quot;+&quot;]");
   });
+
+  it("renders a fatal 200 response even when it has no cases", () => {
+    const markup = renderToStaticMarkup(
+      createElement(TestResults, {
+        roomId: "stack",
+        result: result({
+          fatal: "Compilation failed.",
+          passed: 0,
+          total: 10,
+          cases: [],
+        }),
+      }),
+    );
+
+    expect(markup).toContain("Code evaluation failed");
+    expect(markup).toContain("Compilation failed.");
+  });
+
+  it("keeps normal run output visible when the attached game state refreshes", () => {
+    const cases = [
+      { index: 0, passed: true, got: "12", input: ["8", "4", "-", "3", "*"], expected: 12, actual: 12, error: null },
+    ];
+    const initial = result({ passed: 1, total: 10, cases });
+    const refreshed = result({
+      passed: 1,
+      total: 10,
+      cases,
+      state: { server_time: "later" } as RunResult["state"],
+    });
+
+    for (const current of [initial, refreshed]) {
+      const markup = renderToStaticMarkup(
+        createElement(TestResults, { roomId: "stack", result: current }),
+      );
+      expect(markup).toContain("Sample Case #1");
+      expect(markup).toContain("12");
+    }
+  });
 });

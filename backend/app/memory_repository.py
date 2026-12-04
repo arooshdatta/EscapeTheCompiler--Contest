@@ -264,6 +264,17 @@ class MemoryRepository:
                 if s.team_id == team_id and s.room_id == room_id
             )
 
+    def recent_submission_window(self, team_id: str, since: datetime) -> tuple[int, datetime | None]:
+        with self._lock:
+            matches = [
+                submission.created_at
+                for submission in self.submissions
+                if submission.team_id == team_id
+                and submission.created_at is not None
+                and submission.created_at >= since
+            ]
+        return len(matches), min(matches) if matches else None
+
     def count_submissions_for_team(self, team_id: str) -> int:
         with self._lock:
             return sum(1 for s in self.submissions if s.team_id == team_id)

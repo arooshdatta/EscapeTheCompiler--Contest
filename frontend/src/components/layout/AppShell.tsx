@@ -13,7 +13,7 @@ export function AppShell() {
       {!isPlayRoute && <SiteHeader />}
       <main className={isPlayRoute ? "w-full flex-1" : "mx-auto w-full max-w-6xl flex-1 px-5 sm:px-8"}><Outlet /></main>
       <SiteFooter />
-      <HangingLogoBadge />
+      {pathname === "/" && <HangingLogoBadge />}
     </div>
   );
 }

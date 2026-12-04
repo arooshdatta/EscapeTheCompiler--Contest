@@ -7,6 +7,9 @@ Run it with:
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from collections import defaultdict, deque
+import threading
+import time
 
 from app.clock import utcnow
 from app.config import get_settings
@@ -20,6 +23,10 @@ hidden tests and a shared leaderboard.
 
 Most endpoints need a team token from `POST /api/auth/login`.
 """
+
+AUTH_REQUESTS_PER_MINUTE_PER_IP = 100
+_auth_request_times: dict[str, deque[float]] = defaultdict(deque)
+_auth_rate_lock = threading.Lock()
 
 
 def create_app() -> FastAPI:
@@ -40,6 +47,30 @@ def create_app() -> FastAPI:
     )
 
     install_error_handler(app)
+
+    @app.middleware("http")
+    async def limit_auth_by_ip(request, call_next):
+        if not request.url.path.startswith("/api/auth/"):
+            return await call_next(request)
+
+        client_ip = request.client.host if request.client else "unknown"
+        now = time.monotonic()
+        with _auth_rate_lock:
+            attempts = _auth_request_times[client_ip]
+            while attempts and now - attempts[0] >= 60:
+                attempts.popleft()
+            if len(attempts) >= AUTH_REQUESTS_PER_MINUTE_PER_IP:
+                retry_after = max(1, int(60 - (now - attempts[0])))
+                return JSONResponse(
+                    status_code=429,
+                    content={
+                        "code": "auth_rate_limited",
+                        "message": "Too many sign-in requests. Please try again shortly.",
+                    },
+                    headers={"Retry-After": str(retry_after)},
+                )
+            attempts.append(now)
+        return await call_next(request)
 
     for module in (auth, rooms, game, leaderboard, teams, admin):
         app.include_router(module.router)

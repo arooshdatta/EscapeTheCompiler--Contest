@@ -484,22 +484,65 @@ def test_hint_and_solve_claims_use_compare_and_set(repo, auth):
     assert not repo.claim_solve(team.id, "stack", old_hints_used=1, solved_at=utcnow())
 
 
-def test_run_rate_limit(client, auth):
+def test_run_rate_limit(client, auth, repo):
     headers = auth()
-    solve_debug(client, headers)
-    bad_code = "function evalPostfix() { return 0; }"
+    team = repo.find_team(repo.get_active_event().id, auth.team_code)
+    repo.save_progress(Progress(team_id=team.id, room_id="debug", solved_at=utcnow()))
+    for _ in range(15):
+        repo.add_submission(
+            Submission(
+                team_id=team.id,
+                room_id="array",
+                code="already run",
+                passed=False,
+                tests_passed=0,
+                tests_total=1,
+            )
+        )
 
-    assert (
-        client.post(
-            "/api/game/rooms/stack/run", json={"code": bad_code}, headers=headers
-        ).status_code
-        == 200
+    response = client.post(
+        "/api/game/rooms/stack/run",
+        json={"code": SOLUTIONS["stack"]},
+        headers=headers,
     )
-    second = client.post(
-        "/api/game/rooms/stack/run", json={"code": bad_code}, headers=headers
+    assert response.status_code == 429
+    assert response.json()["code"] == "run_rate_limited"
+    assert int(response.headers["Retry-After"]) > 0
+
+
+def test_run_rate_limit_isolated_between_teams_on_same_ip(client, auth, repo):
+    headers_one = auth("First Team")
+    code_one = auth.team_code
+    headers_two = auth("Second Team")
+    code_two = auth.team_code
+    team_one = repo.find_team(repo.get_active_event().id, code_one)
+    team_two = repo.find_team(repo.get_active_event().id, code_two)
+    repo.save_progress(Progress(team_id=team_one.id, room_id="debug", solved_at=utcnow()))
+    repo.save_progress(Progress(team_id=team_two.id, room_id="debug", solved_at=utcnow()))
+    for _ in range(15):
+        repo.add_submission(
+            Submission(
+                team_id=team_one.id,
+                room_id="array",
+                code="already run",
+                passed=False,
+                tests_passed=0,
+                tests_total=1,
+            )
+        )
+
+    limited = client.post(
+        "/api/game/rooms/stack/run",
+        json={"code": SOLUTIONS["stack"]},
+        headers=headers_one,
     )
-    assert second.status_code == 429
-    assert second.json()["code"] == "too_fast"
+    other_team = client.post(
+        "/api/game/rooms/stack/run",
+        json={"code": SOLUTIONS["stack"]},
+        headers=headers_two,
+    )
+    assert limited.status_code == 429
+    assert other_team.status_code == 200, other_team.text
 
 
 def test_room_closes_after_fifteen_minutes(client, auth, repo):

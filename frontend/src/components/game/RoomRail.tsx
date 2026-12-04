@@ -36,7 +36,12 @@ export function RoomRail({
         let statusBadge = "border-line bg-inset";
         let Icon = Lock;
 
-        if (isSolved) {
+        if (room.locked) {
+          statusText = "LOCKED";
+          statusColor = "text-faint";
+          statusBadge = "border-line bg-inset";
+          Icon = Lock;
+        } else if (isSolved) {
           statusText = "SOLVED";
           statusColor = "text-success";
           statusBadge = "border-success/30 bg-success/10";

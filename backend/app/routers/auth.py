@@ -49,7 +49,12 @@ def team_out(repo: Repository, team: Team) -> TeamOut:
 
 
 def _locked_error() -> ApiError:
-    return ApiError("locked", "Too many failed attempts. Try again in 5 minutes.", 429)
+    return ApiError(
+        "locked",
+        "Too many failed attempts. Try again in 5 minutes.",
+        429,
+        headers={"Retry-After": str(int(LOCKOUT_DURATION.total_seconds()))},
+    )
 
 
 def _is_locked(locked_until, now) -> bool:
