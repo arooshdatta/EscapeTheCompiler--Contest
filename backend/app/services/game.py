@@ -225,8 +225,19 @@ def _freeze_active_progress(
 def focus_room(repo: Repository, team: Team, room_id: str) -> GameState:
     room = get_room(room_id)
     team, event, progress, now = _prepare(repo, team)
-    _ensure_racing(team, event, now)
     _ensure_unlocked(room.id, progress)
+    room_state = timers.room_status(progress.get(room.id), event, now)
+    deadline = timers.event_deadline(event)
+    if (
+        room_state != "open"
+        or event.starts_at is None
+        or event.paused_at is not None
+        or team.escaped
+        or team.status != "racing"
+        or (deadline is not None and now >= deadline)
+    ):
+        return get_state(repo, team)
+
     _freeze_active_progress(repo, progress, now, except_room=room.id)
     target = progress.get(room.id)
     if target is not None and target.solved_at is None and not target.timed_out:
@@ -238,6 +249,16 @@ def focus_room(repo: Repository, team: Team, room_id: str) -> GameState:
 
 def pause_rooms(repo: Repository, team: Team) -> GameState:
     team, event, progress, now = _prepare(repo, team)
+    deadline = timers.event_deadline(event)
+    if (
+        event.starts_at is None
+        or event.paused_at is not None
+        or team.escaped
+        or team.status != "racing"
+        or (deadline is not None and now >= deadline)
+    ):
+        return get_state(repo, team)
+
     _freeze_active_progress(repo, progress, now)
     return get_state(repo, team)
 

@@ -292,6 +292,29 @@ def test_rooms_unlock_sequentially_and_active_time_can_pause(client, auth, repo)
     assert 119 <= progress.elapsed_seconds <= 121
 
 
+def test_focus_and_pause_are_noops_for_inactive_room_or_event_states(client, auth, repo):
+    headers = auth()
+
+    # An unopened, currently unlocked room is a harmless focus no-op.
+    unopened = client.post("/api/game/rooms/debug/focus", headers=headers)
+    assert unopened.status_code == 200, unopened.text
+
+    solve_debug(client, headers)
+    solved = client.post("/api/game/rooms/debug/focus", headers=headers)
+    assert solved.status_code == 200, solved.text
+
+    # A room behind the sequential gate remains the only focus conflict.
+    locked = client.post("/api/game/rooms/stack/focus", headers=headers)
+    assert locked.status_code == 403
+
+    event = repo.get_active_event()
+    event.paused_at = utcnow()
+    repo.save_event(event)
+    paused_focus = client.post("/api/game/rooms/debug/focus", headers=headers)
+    paused = client.post("/api/game/rooms/pause", headers=headers)
+    assert paused_focus.status_code == paused.status_code == 200
+
+
 def test_python_code_execution_does_not_inherit_application_secrets(client, auth):
     headers = auth()
     solve_debug(client, headers)

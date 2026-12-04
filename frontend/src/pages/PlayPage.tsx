@@ -16,7 +16,7 @@ import { TestResults } from "@/components/game/TestResults";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useGameState } from "@/hooks/useGameState";
+import { focusRoomOnce, isEventActive, pauseFocusedRoom, useGameState } from "@/hooks/useGameState";
 import { useRunTests } from "@/hooks/useRunTests";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -53,6 +53,9 @@ export function PlayPage() {
   const [activeRoomId, setActiveRoomId] = useState<string>("debug");
   const activeRoomIdRef = useRef(activeRoomId);
   activeRoomIdRef.current = activeRoomId;
+  const focusedRoomRef = useRef<string | null>(null);
+  const latestGameStateRef = useRef(gameState);
+  latestGameStateRef.current = gameState;
   const runInFlightRef = useRef(false);
   const [activeLanguage, setActiveLanguage] = useState<SupportedLanguage>("javascript");
   const [editorCodes, setEditorCodes] = useState<Record<string, string>>({});
@@ -67,24 +70,6 @@ export function PlayPage() {
   const { run, isRunning, runPhase, result, responseError, error: runError, clearResult, isRateLimited, cooldownMs } =
     useRunTests(token);
 
-  useEffect(() => {
-    if (!token) return;
-    const pause = () => { void api.pauseRooms(token).catch(() => undefined); };
-    const onVisibility = () => {
-      if (document.hidden) pause();
-      else void api.focusRoom(token, activeRoomIdRef.current).then((next) => {
-        queryClient.setQueryData(["game-state", token], next);
-      }).catch(() => undefined);
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", pause);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", pause);
-      pause();
-    };
-  }, [token, queryClient]);
-
   // Active room object
   const activeRoom: RoomState | undefined = useMemo(() => {
     if (!gameState?.rooms) return undefined;
@@ -93,6 +78,48 @@ export function PlayPage() {
     );
   }, [gameState, activeRoomId]);
   const isRoomInteractive = activeRoom?.status === "open";
+
+  const ensureRoomFocused = useCallback(async (state: typeof gameState, roomId: string) => {
+    if (!token) return;
+    try {
+      const next = await focusRoomOnce(
+        state,
+        roomId,
+        focusedRoomRef,
+        (id) => api.focusRoom(token, id),
+      );
+      if (next) queryClient.setQueryData(["game-state", token], next);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not focus this room.");
+    }
+  }, [token, queryClient]);
+
+  useEffect(() => {
+    if (!gameState) return;
+    if (!isEventActive(gameState)) focusedRoomRef.current = null;
+    void ensureRoomFocused(gameState, activeRoomId);
+  }, [gameState, activeRoomId, ensureRoomFocused]);
+
+  useEffect(() => {
+    if (!token) return;
+    const pause = () => {
+      void pauseFocusedRoom(latestGameStateRef.current, focusedRoomRef, async () => {
+        const next = await api.pauseRooms(token);
+        queryClient.setQueryData(["game-state", token], next);
+      });
+    };
+    const onVisibility = () => {
+      if (document.hidden) pause();
+      else void ensureRoomFocused(latestGameStateRef.current, activeRoomIdRef.current);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", pause);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", pause);
+      pause();
+    };
+  }, [token, queryClient, ensureRoomFocused]);
 
   // Load editor drafts from localStorage on mount / team change
   useEffect(() => {
@@ -271,22 +298,13 @@ export function PlayPage() {
 
   // Switch room
   const handleSelectRoom = useCallback(
-    async (roomId: string) => {
-      if (token) {
-        try {
-          const nextState = await api.focusRoom(token, roomId);
-          queryClient.setQueryData(["game-state", token], nextState);
-        } catch (err) {
-          setActionError(err instanceof ApiError ? err.message : "Could not switch rooms.");
-          return;
-        }
-      }
+    (roomId: string) => {
       const roomChanged = roomId !== activeRoomIdRef.current;
       activeRoomIdRef.current = roomId;
       setActiveRoomId(roomId);
       if (roomChanged) clearResult();
     },
-    [clearResult, token, queryClient],
+    [clearResult],
   );
 
   // Loading state
