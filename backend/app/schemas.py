@@ -19,15 +19,9 @@ class Strict(BaseModel):
 
 
 class RegisterRequest(Strict):
-    join_code: str = Field(min_length=1, max_length=100)
     team_name: str = Field(min_length=2, max_length=40)
     pin: str = Field(pattern=r"^\d{6}$")
     members: list[str] = Field(min_length=1, max_length=4)
-
-    @field_validator("join_code", mode="before")
-    @classmethod
-    def trim_join_code(cls, value: str) -> str:
-        return value.strip() if isinstance(value, str) else value
 
     @field_validator("team_name", mode="before")
     @classmethod

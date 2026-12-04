@@ -25,7 +25,6 @@ export function LoginPage() {
   const [teamCode, setTeamCode] = useState(
     () => localStorage.getItem(REGISTERED_TEAM_CODE_KEY) ?? "",
   );
-  const [joinCode, setJoinCode] = useState("");
   const [teamName, setTeamName] = useState("");
   const [teamPin, setTeamPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
@@ -69,7 +68,6 @@ export function LoginPage() {
   function validationErrors(): FormErrors {
     const next: FormErrors = {};
     if (mode === "register") {
-      if (!joinCode.trim()) next.join_code = "Enter the event join code.";
       if (teamName.trim().length < 2 || teamName.trim().length > 40) {
         next.team_name = "Team name must be 2 to 40 characters.";
       }
@@ -101,7 +99,6 @@ export function LoginPage() {
     try {
       if (mode === "register") {
         const registration = await api.register({
-          join_code: joinCode.trim(),
           team_name: teamName.trim(),
           pin: teamPin,
           members: cleanMembers,
@@ -178,7 +175,7 @@ export function LoginPage() {
         </CardTitle>
         <CardHint>
           {mode === "register"
-            ? "Register your team with the event join code and choose a 6-digit PIN."
+            ? "Register your team and choose a 6-digit PIN."
             : "Sign in with the Team Code and PIN you registered."}
         </CardHint>
 
@@ -215,17 +212,6 @@ export function LoginPage() {
         <form className="mt-7 space-y-5" onSubmit={submit} noValidate>
           {mode === "register" ? (
             <>
-              <Field label="Event Join Code" htmlFor="join-code" error={errors.join_code}>
-                <Input
-                  id="join-code"
-                  value={joinCode}
-                  onChange={(event) => setJoinCode(event.target.value)}
-                  placeholder="Provided by the organizer"
-                  autoComplete="off"
-                  aria-invalid={Boolean(errors.join_code)}
-                />
-              </Field>
-
               <Field label="Team Name" htmlFor="team-name" error={errors.team_name}>
                 <Input
                   id="team-name"
@@ -360,7 +346,6 @@ export function LoginPage() {
 }
 
 function normalizeErrorField(field: string): string | null {
-  if (field === "join_code" || field.endsWith("join_code")) return "join_code";
   if (field === "team_name" || field.endsWith("team_name")) return "team_name";
   if (field === "team_code" || field.endsWith("team_code")) return "team_code";
   if (field === "pin" || field.endsWith("pin")) return "pin";

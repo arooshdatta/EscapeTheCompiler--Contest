@@ -3,7 +3,6 @@
 import os
 
 ORGANIZER_PASSCODE = "test-organizer-passcode"
-PASSCODE = "EVENT-ACCESS"
 TEAM_PIN = "123456"
 TEST_JWT_SECRET = "test-secret-at-least-thirty-two-bytes-long"
 TEST_SUPABASE_SECRET = "test-only-supabase-secret-never-inherited"
@@ -33,7 +32,6 @@ from app.config import Settings, get_settings
 from app.deps import get_repository
 from app.main import app
 from app.memory_repository import MemoryRepository
-from app.security import hash_passcode
 
 get_settings.cache_clear()
 
@@ -44,16 +42,10 @@ def test_settings() -> Settings:
     return get_settings()
 
 
-@pytest.fixture(scope="session")
-def join_code_hash() -> str:
-    # Hashing is deliberately slow; calculate the shared event join code once.
-    return hash_passcode(PASSCODE)
-
-
 @pytest.fixture
-def repo(join_code_hash) -> MemoryRepository:
+def repo() -> MemoryRepository:
     repository = MemoryRepository()
-    event = repository.create_event("test", "Test event", join_code_hash, 90 * 60, 15 * 60)
+    event = repository.create_event("test", "Test event", "", 90 * 60, 15 * 60)
     event.starts_at = utcnow()
     repository.save_event(event)
     return repository
@@ -77,7 +69,6 @@ def auth(client):
         registration = client.post(
             "/api/auth/register",
             json={
-                "join_code": PASSCODE,
                 "team_name": name,
                 "pin": TEAM_PIN,
                 "members": members if members is not None else ["Aarav", "Meera"],

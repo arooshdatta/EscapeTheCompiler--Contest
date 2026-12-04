@@ -183,7 +183,6 @@ export interface LoginInput {
 }
 
 export interface RegisterInput {
-  join_code: string;
   team_name: string;
   pin: string;
   members: string[];

@@ -10,7 +10,7 @@ from app.clock import utcnow
 from app.config import get_settings
 from app.models import Progress, Submission
 from app.security import verify_passcode
-from conftest import PASSCODE, TEAM_PIN
+from conftest import TEAM_PIN
 
 SOLUTIONS = {
     "debug": """
@@ -100,7 +100,7 @@ def solve_debug(client, headers):
 def test_registration_requires_team_name(client):
     response = client.post(
         "/api/auth/register",
-        json={"join_code": PASSCODE, "pin": TEAM_PIN, "members": ["Aarav"]},
+        json={"pin": TEAM_PIN, "members": ["Aarav"]},
     )
     assert response.status_code == 422
     assert response.json()["code"] == "invalid_input"
@@ -112,7 +112,6 @@ def test_registration_generates_code_without_starting_team(client, repo):
     response = client.post(
         "/api/auth/register",
         json={
-            "join_code": PASSCODE,
             "team_name": "New Team",
             "pin": TEAM_PIN,
             "members": ["Aarav", "Meera"],
@@ -134,7 +133,6 @@ def test_registration_retries_unique_team_code_collision(client, monkeypatch):
     first = client.post(
         "/api/auth/register",
         json={
-            "join_code": PASSCODE,
             "team_name": "First Team",
             "pin": TEAM_PIN,
             "members": ["Aarav"],
@@ -149,7 +147,6 @@ def test_registration_retries_unique_team_code_collision(client, monkeypatch):
     second = client.post(
         "/api/auth/register",
         json={
-            "join_code": PASSCODE,
             "team_name": "Second Team",
             "pin": TEAM_PIN,
             "members": ["Meera"],
@@ -204,7 +201,6 @@ def test_registration_rejects_non_six_digit_pin(client):
     res = client.post(
         "/api/auth/register",
         json={
-            "join_code": PASSCODE,
             "team_name": "Secret Agents",
             "pin": "1234",
             "members": ["Aarav"],
@@ -215,18 +211,16 @@ def test_registration_rejects_non_six_digit_pin(client):
     assert res.json()["field"] == "pin"
 
 
-def test_registration_rejects_wrong_join_code(client):
+def test_registration_does_not_require_event_join_code(client):
     res = client.post(
         "/api/auth/register",
         json={
-            "join_code": "WRONG-CODE",
             "team_name": "Secret Agents",
             "pin": TEAM_PIN,
             "members": ["Aarav"],
         },
     )
-    assert res.status_code == 401
-    assert res.json()["code"] == "bad_join_code"
+    assert res.status_code == 200, res.text
 
 
 def test_state_requires_a_token(client):

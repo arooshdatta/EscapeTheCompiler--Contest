@@ -100,9 +100,6 @@ def register(
     event = repo.get_active_event()
     if event is None:
         raise ApiError("no_event", "No active event.", status=503)
-    if not event.join_code_hash or not verify_passcode(body.join_code, event.join_code_hash):
-        raise ApiError("bad_join_code", "The join code is incorrect.", status=401)
-
     pin_hash = hash_passcode(body.pin)
     for _ in range(20):
         code = _new_team_code()
