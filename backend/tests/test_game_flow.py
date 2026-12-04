@@ -304,7 +304,7 @@ def test_focus_and_pause_are_noops_for_inactive_room_or_event_states(client, aut
     assert solved.status_code == 200, solved.text
 
     # A room behind the sequential gate remains the only focus conflict.
-    locked = client.post("/api/game/rooms/stack/focus", headers=headers)
+    locked = client.post("/api/game/rooms/array/focus", headers=headers)
     assert locked.status_code == 403
 
     event = repo.get_active_event()
