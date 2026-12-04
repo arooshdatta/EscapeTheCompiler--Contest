@@ -1,5 +1,5 @@
-import { ChevronDown, LogOut, Trophy, Zap } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronDown, LogOut, LockKeyhole, Trophy, Zap } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { TimerPill } from "@/components/game/TimerPill";
@@ -8,21 +8,33 @@ import type { GameState } from "@/types/api";
 
 export interface GameHeaderProps {
   gameState: GameState;
+  activeRoomId?: string;
+  onSelectRoom?: (roomId: string) => void;
 }
 
-export function GameHeader({ gameState }: GameHeaderProps) {
+function isCleared(status: string) {
+  return status === "solved" || status === "closed" || status === "expired";
+}
+
+export function GameHeader({ gameState, activeRoomId, onSelectRoom }: GameHeaderProps) {
   const { team, score, event, server_time, rooms } = gameState;
   const { signOutTeam } = useAuth();
   const navigate = useNavigate();
   const [showScore, setShowScore] = useState(false);
-  const solved = rooms.filter((room) => room.status === "solved").length;
-  const initials = team.name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase() || "T";
+  const initials = team.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "T";
+
+  const currentUnlocked = useMemo(() =>
+    rooms.find((room) => !room.locked && !isCleared(room.status)) ??
+    (rooms.every((room) => isCleared(room.status)) ? rooms[rooms.length - 1] : undefined),
+  [rooms]);
+  const visibleRooms = rooms.filter((room) => isCleared(room.status) || room.id === currentUnlocked?.id);
+  const roomTimer = rooms.find((room) => room.status === "open" && room.active_since) ??
+    rooms.find((room) => room.status === "open");
+  const eventRunning = Boolean(
+    event.starts_at && !event.paused_at && team.status === "racing" && !team.escaped &&
+    event.deadline && Date.parse(server_time) < Date.parse(event.deadline),
+  );
+  const shardCount = rooms.filter((room) => Boolean(room.code_piece)).length;
 
   function handleLogout() {
     signOutTeam();
@@ -31,41 +43,53 @@ export function GameHeader({ gameState }: GameHeaderProps) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/95 px-4 py-2.5 backdrop-blur-md sm:px-6">
-      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <div className="mx-auto flex max-w-[1560px] flex-wrap items-center gap-x-5 gap-y-3">
+        <div className="flex min-w-0 shrink-0 items-center gap-2.5">
           <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-accent bg-accent-dim font-display text-sm font-bold text-accent-ink">
             {initials}
           </div>
           <div className="min-w-0">
-            <p className="truncate font-display text-sm font-semibold leading-tight text-ink sm:text-base">{team.name}</p>
+            <p className="max-w-40 truncate font-display text-sm font-semibold leading-tight text-ink">{team.name}</p>
             <p className="font-mono text-[10px] leading-tight text-lavender">ETC // {team.code}</p>
           </div>
         </div>
 
-        <div className="order-3 flex min-w-[180px] flex-1 items-center gap-2 sm:order-none sm:max-w-[250px]">
-          <div className="min-w-0 flex-1">
-            <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[9px] uppercase tracking-wider text-muted">
-              <span>Vault Progress</span>
-              <span className="tabular-nums text-success">{solved} / 5 Solved</span>
-            </div>
-            <div
-              className="h-2 overflow-hidden rounded-full border border-line bg-surface"
-              role="progressbar"
-              aria-valuenow={solved}
-              aria-valuemin={0}
-              aria-valuemax={5}
-              aria-label={`${solved} of 5 rooms solved`}
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-accent to-success transition-[width] duration-500 ease-out"
-                style={{ width: `${(solved / 5) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
+        <nav aria-label="Unlocked chambers" className="order-3 flex min-w-0 flex-1 items-center gap-1 overflow-x-auto border-t border-line/70 pt-2 sm:order-none sm:border-0 sm:pt-0">
+          {visibleRooms.map((room) => {
+            const cleared = isCleared(room.status);
+            const selected = activeRoomId === room.id;
+            const isCurrent = room.id === currentUnlocked?.id;
+            return (
+              <button
+                key={room.id}
+                type="button"
+                onClick={() => onSelectRoom?.(room.id)}
+                disabled={!onSelectRoom}
+                aria-current={selected ? "page" : undefined}
+                aria-label={`Room ${room.number}, ${room.title}${cleared ? ", cleared" : ", current room"}`}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender disabled:cursor-default ${
+                  selected || isCurrent
+                    ? "border-accent/60 bg-accent/10 text-lavender"
+                    : cleared
+                      ? "border-success/25 bg-success/5 text-success hover:bg-success/10"
+                      : "border-line bg-surface text-muted"
+                }`}
+              >
+                <span>0{room.number}</span>
+                {cleared ? <Check size={12} aria-hidden="true" /> : isCurrent ? <span aria-hidden="true">●</span> : <LockKeyhole size={11} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </nav>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:ml-0">
+          {roomTimer && eventRunning && (
+            <TimerPill label="ROOM" deadline={roomTimer.room_deadline} serverTime={server_time} size="sm" />
+          )}
           <TimerPill label="EVENT" deadline={event.deadline} serverTime={server_time} size="sm" />
+          <span className="inline-flex h-8 items-center rounded-lg border border-line bg-surface px-2 font-mono text-[10px] text-lavender sm:text-[11px]">
+            Shards: {shardCount}/5
+          </span>
 
           <div className="relative">
             <button

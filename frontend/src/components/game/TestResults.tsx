@@ -1,3 +1,5 @@
+import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Terminal, XCircle } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +13,57 @@ export interface TestResultsProps {
   className?: string;
 }
 
+function runFailed(result: RunResult | null, roomId?: string): boolean {
+  if (!result) return false;
+  if (roomId === "debug") return Boolean(result.fatal) || (result.remaining_errors ?? 0) > 0;
+  return Boolean(result.fatal) || result.cases.some((testCase) => !testCase.passed) ||
+    (result.total !== null && result.passed !== result.total);
+}
+
 export function TestResults({ result, roomId, responseError, className }: TestResultsProps) {
+  const previousResult = useRef(result);
+  const signalTimeout = useRef<number | null>(null);
+  const [shakeId, setShakeId] = useState(0);
+  const [redSignal, setRedSignal] = useState(false);
+  const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (result !== previousResult.current) {
+      previousResult.current = result;
+      if (runFailed(result, roomId)) {
+        setShakeId((current) => current + 1);
+        setRedSignal(true);
+        if (signalTimeout.current !== null) window.clearTimeout(signalTimeout.current);
+        signalTimeout.current = window.setTimeout(() => {
+          setRedSignal(false);
+          signalTimeout.current = null;
+        }, 450);
+      } else {
+        setRedSignal(false);
+        if (signalTimeout.current !== null) window.clearTimeout(signalTimeout.current);
+        signalTimeout.current = null;
+      }
+    }
+  }, [result, roomId]);
+
+  useEffect(() => () => {
+    if (signalTimeout.current !== null) window.clearTimeout(signalTimeout.current);
+  }, []);
+
+  return (
+    <motion.div
+      key={shakeId}
+      initial={false}
+      animate={shakeId > 0 && !reducedMotion ? { x: [0, -8, 8, -6, 6, -3, 3, 0] } : { x: 0 }}
+      transition={{ duration: 0.4, ease: "easeInOut" }}
+      className={cn("rounded-xl", redSignal && "ring-2 ring-danger/55 shadow-[0_0_24px_-8px_rgba(255,84,73,0.6)]")}
+    >
+      <TestResultsContent result={result} roomId={roomId} responseError={responseError} className={className} />
+    </motion.div>
+  );
+}
+
+function TestResultsContent({ result, roomId, responseError, className }: TestResultsProps) {
   if (result?.fatal && roomId !== "debug") {
     return (
       <section

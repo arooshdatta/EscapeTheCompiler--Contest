@@ -12,94 +12,62 @@ export interface CodePiecesProps {
   className?: string;
 }
 
-export function CodePieces({
-  rooms,
-  canEscape,
-  escaped,
-  onOpenFinalLock,
-  className,
-}: CodePiecesProps) {
+export function CodePieces({ rooms, canEscape, escaped, onOpenFinalLock, className }: CodePiecesProps) {
+  const shards = rooms.filter((room) => Boolean(room.code_piece)).length;
+
   return (
-    <div
+    <section
+      aria-label="Vault shards"
       className={cn(
-        "panel flex flex-col gap-4 p-4 border-line bg-surface/90 sm:p-5",
+        "panel flex flex-col gap-3 rounded-xl border border-line bg-surface/90 p-3 sm:p-4",
         canEscape && !escaped && "border-accent/40 glow-violet",
         className,
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span className="mono-label text-accent">SYSTEM VAULT</span>
-          <h3 className="font-display text-base font-semibold text-ink">
-            Reboot Code Fragments
-          </h3>
-        </div>
-
-        {escaped ? (
-          <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-success">
-            <Sparkles size={15} /> SYSTEM RESTORED (+50 PTS)
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <KeyRound size={15} className="text-accent" aria-hidden="true" />
+          <div>
+            <span className="mono-label text-[9px] text-accent">SYSTEM VAULT</span>
+            <h3 className="font-display text-sm font-semibold leading-tight text-ink">Vault Shards</h3>
           </div>
-        ) : canEscape ? (
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onOpenFinalLock}
-            className="animate-pulse shadow-lg"
-          >
-            <Unlock size={14} /> Open Final Lock
-          </Button>
-        ) : (
-          <span className="flex items-center gap-1.5 font-mono text-xs text-faint">
-            <Lock size={13} /> Complete all 5 rooms to unlock
-          </span>
-        )}
+        </div>
+        <span className="rounded-full border border-line bg-inset px-2.5 py-1 font-mono text-[10px] text-lavender">Shards: {shards}/5</span>
       </div>
 
-      {/* 5 Vault Slots */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {rooms.map((room) => {
-          const isRevealed = Boolean(room.code_piece);
+          const revealed = Boolean(room.code_piece);
           return (
             <div
               key={room.id}
               className={cn(
-                "flex min-h-32 min-w-0 flex-col rounded-xl border p-3 text-left transition-all",
-                isRevealed
-                  ? "border-accent/50 bg-accent/10 shadow-[0_0_18px_-4px_rgba(139,92,246,0.3)]"
-                  : "border-line bg-inset text-faint",
+                "flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-2 text-center",
+                revealed ? "border-accent/40 bg-accent/10" : "border-line bg-inset/70",
               )}
+              title={`Room ${room.number}: ${room.title}`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="mono-label text-[9px] text-faint">ROOM 0{room.number}</span>
-                {isRevealed ? (
-                  <Unlock size={14} className="shrink-0 text-accent" aria-label="Fragment unlocked" />
-                ) : (
-                  <Lock size={14} className="shrink-0 text-faint" aria-label="Fragment locked" />
-                )}
-              </div>
-              <p className="mt-2 min-h-9 break-words font-display text-xs font-semibold leading-5 text-ink">
-                {room.title}
-              </p>
-              <span className={cn("mt-auto pt-2 font-mono text-lg font-bold", isRevealed ? "text-accent" : "text-faint")}>
-                {isRevealed ? room.code_piece : "SEALED"}
+              <span className="font-mono text-[9px] text-muted">0{room.number}</span>
+              {revealed ? <Unlock size={12} className="text-accent" aria-label="Shard revealed" /> : room.locked ? <Lock size={12} className="text-faint" aria-label="Chamber locked" /> : <span className="h-3 font-mono text-[10px] text-faint" aria-label="Shard not yet revealed">?</span>}
+              <span className={cn("max-w-full truncate font-mono text-xs font-bold", revealed ? "text-lavender" : "text-faint")}>
+                {room.code_piece ?? "?"}
               </span>
             </div>
           );
         })}
       </div>
 
-      {/* Hint if all rooms finished */}
-      {canEscape && !escaped && (
-        <div className="flex items-center justify-between rounded-lg border border-accent/30 bg-accent/5 px-3 py-2 text-xs text-ink">
-          <span className="flex items-center gap-2">
-            <KeyRound size={15} className="text-accent" />
-            <span>All 5 rooms finished! Assemble the 4 digits and keyword to escape.</span>
-          </span>
-          <Button variant="primary" size="sm" onClick={onOpenFinalLock}>
-            Enter Code
-          </Button>
+      {escaped ? (
+        <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold text-success">
+          <Sparkles size={13} aria-hidden="true" /> SYSTEM RESTORED
         </div>
+      ) : canEscape ? (
+        <Button variant="primary" size="sm" onClick={onOpenFinalLock} className="w-full">
+          <Unlock size={14} aria-hidden="true" /> Open Final Vault
+        </Button>
+      ) : (
+        <p className="text-center font-mono text-[10px] text-faint">Collect all five shards to open the final vault.</p>
       )}
-    </div>
+    </section>
   );
 }

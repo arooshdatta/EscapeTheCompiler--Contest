@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Code2, KeyRound, ListOrdered, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
 
@@ -10,17 +9,16 @@ import { FinalLock } from "@/components/game/FinalLock";
 import { GameHeader } from "@/components/game/GameHeader";
 import { HintPanel } from "@/components/game/HintPanel";
 import { RoomCard } from "@/components/game/RoomCard";
-import { RoomRail } from "@/components/game/RoomRail";
+import { RoomClearCelebration } from "@/components/game/RoomClearCelebration";
 import { RunBar } from "@/components/game/RunBar";
 import { TestResults } from "@/components/game/TestResults";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { focusRoomOnce, isEventActive, pauseFocusedRoom, useGameState } from "@/hooks/useGameState";
 import { useRunTests } from "@/hooks/useRunTests";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { RoomState, SupportedLanguage } from "@/types/api";
+import type { GameState, RoomState, SupportedLanguage } from "@/types/api";
 
 function getStarterCode(room: RoomState | undefined, lang: SupportedLanguage): string {
   if (!room) return "";
@@ -66,7 +64,13 @@ export function PlayPage() {
   const [isSubmittingFinal, setIsSubmittingFinal] = useState(false);
   const [actionError, setActionError] = useState("");
   const [finalError, setFinalError] = useState("");
-  const [mobileTab, setMobileTab] = useState<string>("editor");
+  const [celebration, setCelebration] = useState<{
+    roomId: string;
+    roomNumber: number;
+    shard: string | null;
+    speedBonus: boolean;
+  } | null>(null);
+  const manuallySelectedRoomRef = useRef(false);
 
   const { run, isRunning, runPhase, result, responseError, error: runError, clearResult, isRateLimited, cooldownMs } =
     useRunTests(token);
@@ -79,6 +83,20 @@ export function PlayPage() {
     );
   }, [gameState, activeRoomId]);
   const isRoomInteractive = activeRoom?.status === "open";
+
+  useEffect(() => {
+    if (!gameState || manuallySelectedRoomRef.current) return;
+    const current = gameState.rooms.find((room) => !room.locked && (room.status === "open" || room.status === "unopened"));
+    const allCleared = gameState.rooms.length > 0 && gameState.rooms.every((room) =>
+      room.status === "solved" || room.status === "closed" || room.status === "expired",
+    );
+    const suggested = current ?? (allCleared ? gameState.rooms[gameState.rooms.length - 1] : undefined);
+    const selected = gameState.rooms.find((room) => room.id === activeRoomId);
+    if (suggested && (!selected || (selected.id !== suggested.id && (selected.status === "solved" || selected.status === "closed" || selected.status === "expired")))) {
+      activeRoomIdRef.current = suggested.id;
+      setActiveRoomId(suggested.id);
+    }
+  }, [gameState, activeRoomId]);
 
   const ensureRoomFocused = useCallback(async (state: typeof gameState, roomId: string) => {
     if (!token) return;
@@ -196,6 +214,7 @@ export function PlayPage() {
     setIsOpeningRoom(true);
     try {
       const newState = await api.openRoom(token, activeRoom.id);
+      focusedRoomRef.current = activeRoom.id;
       queryClient.setQueryData(["game-state", token], newState);
       toast.success(`${activeRoom.title} opened!`, {
         description: "Your 15-minute room countdown has started.",
@@ -213,6 +232,7 @@ export function PlayPage() {
     setIsReattemptingRoom(true);
     try {
       const nextState = await api.reattemptRoom(token, activeRoom.id);
+      manuallySelectedRoomRef.current = false;
       focusedRoomRef.current = activeRoom.id;
       queryClient.setQueryData(["game-state", token], nextState);
       clearResult();
@@ -237,13 +257,24 @@ export function PlayPage() {
       getStarterCode(activeRoom, activeLanguage);
     try {
       const res = await run(activeRoom.id, code, activeLanguage);
-      if (res && (res.remaining_errors === 0 || (res.total !== null && res.passed === res.total)) && res.state) {
+      if (res?.state) {
         queryClient.setQueryData(["game-state", token], res.state);
+        const solved = res.remaining_errors === 0 || (res.total !== null && res.passed === res.total);
+        const clearedRoom = res.state.rooms.find((room) => room.id === activeRoom.id);
+        if (solved && activeRoom.status !== "solved" && clearedRoom?.status === "solved") {
+          manuallySelectedRoomRef.current = false;
+          setCelebration({
+            roomId: activeRoom.id,
+            roomNumber: activeRoom.number,
+            shard: clearedRoom.code_piece,
+            speedBonus: res.state.score.speed_bonus > (gameState?.score.speed_bonus ?? 0),
+          });
+        }
       }
     } finally {
       runInFlightRef.current = false;
     }
-  }, [activeRoom, activeLanguage, editorCodes, run, token, queryClient, isRoomInteractive]);
+  }, [activeRoom, activeLanguage, editorCodes, run, token, queryClient, isRoomInteractive, gameState]);
 
   useEffect(() => {
     function onWindowKeyDown(event: KeyboardEvent) {
@@ -319,13 +350,47 @@ export function PlayPage() {
   // Switch room
   const handleSelectRoom = useCallback(
     (roomId: string) => {
+      const selected = gameState?.rooms.find((room) => room.id === roomId);
+      manuallySelectedRoomRef.current = Boolean(selected && (
+        selected.status === "solved" || selected.status === "closed" || selected.status === "expired"
+      ));
       const roomChanged = roomId !== activeRoomIdRef.current;
       activeRoomIdRef.current = roomId;
       setActiveRoomId(roomId);
       if (roomChanged) clearResult();
     },
-    [clearResult],
+    [clearResult, gameState],
   );
+
+  const handleEnterNextRoom = useCallback(async (fromRoomId?: string) => {
+    if (!token) return;
+    const latestState = queryClient.getQueryData<GameState>(["game-state", token]) ?? gameState;
+    if (!latestState) return;
+    const sourceRoom = latestState.rooms.find((room) => room.id === fromRoomId) ?? activeRoom;
+    if (!sourceRoom) return;
+    const nextRoom = latestState.rooms.find((room) => room.number === sourceRoom.number + 1);
+    if (!nextRoom || nextRoom.locked) return;
+
+    manuallySelectedRoomRef.current = false;
+    activeRoomIdRef.current = nextRoom.id;
+    setActiveRoomId(nextRoom.id);
+    clearResult();
+    setActionError("");
+    setCelebration(null);
+
+    if (nextRoom.status !== "unopened") return;
+    setIsOpeningRoom(true);
+    try {
+      const nextState = await api.openRoom(token, nextRoom.id);
+      focusedRoomRef.current = nextRoom.id;
+      queryClient.setQueryData(["game-state", token], nextState);
+      toast.success(`${nextRoom.title} breached`, { description: "Your 15-minute chamber timer has started." });
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not enter the next room.");
+    } finally {
+      setIsOpeningRoom(false);
+    }
+  }, [token, activeRoom, gameState, clearResult, queryClient]);
 
   // Loading state
   if (isLoading) {
@@ -392,7 +457,7 @@ export function PlayPage() {
     return (
       <div className="relative isolate min-h-[calc(100vh-2rem)]">
         <div aria-hidden="true" className="vault-dot-grid pointer-events-none fixed inset-0 z-0 opacity-80" />
-        <GameHeader gameState={gameState} />
+        <GameHeader gameState={gameState} activeRoomId={activeRoomId} onSelectRoom={handleSelectRoom} />
         <section className="relative z-10 mx-auto mt-8 w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-line bg-surface p-8 text-center sm:mt-12 sm:p-12">
           <span className="mono-label text-accent">{statusScreen.kind === "waiting" ? "PRE-EVENT" : statusScreen.kind.toUpperCase()}</span>
           <h1 className="mt-3 font-display text-3xl font-semibold text-ink sm:text-4xl">{statusScreen.title}</h1>
@@ -414,141 +479,87 @@ export function PlayPage() {
     (activeRoom && (editorCodes[draftKey] ?? (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined))) ??
     getStarterCode(activeRoom, activeLanguage);
   const currentHints = activeRoom?.hints ?? [];
+  const nextRoom = activeRoom && gameState.rooms.find((room) => room.number === activeRoom.number + 1);
+  const nextRoomAvailable = Boolean(nextRoom && !nextRoom.locked);
   return (
     <div className="relative isolate min-h-screen">
       <div aria-hidden="true" className="vault-dot-grid pointer-events-none fixed inset-0 z-0 opacity-80" />
-      <GameHeader gameState={gameState} />
-      <div className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-col gap-4 px-4 py-4 pb-20 sm:px-6 lg:gap-5 lg:py-5">
-      {actionError && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{actionError}</p>}
+      <GameHeader gameState={gameState} activeRoomId={activeRoom?.id ?? activeRoomId} onSelectRoom={handleSelectRoom} />
+      <div className="relative z-10 mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-[1560px] flex-col gap-4 px-4 py-4 sm:px-6 lg:gap-5 lg:py-5">
+        {actionError && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{actionError}</p>}
 
-      {/* Mobile Tab Switcher */}
-      <div className="lg:hidden">
-        <Tabs value={mobileTab} onValueChange={setMobileTab}>
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="rooms" className="text-xs">
-              <ListOrdered size={14} /> Rooms
-            </TabsTrigger>
-            <TabsTrigger value="editor" className="text-xs">
-              <Code2 size={14} /> Code
-            </TabsTrigger>
-            <TabsTrigger value="results" className="text-xs">
-              <Play size={14} /> Results
-            </TabsTrigger>
-            <TabsTrigger value="vault" className="text-xs">
-              <KeyRound size={14} /> Vault
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      {/* Main Layout Grid */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:items-stretch lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-5">
-        {/* Left Column: Room Rail & Vault */}
-        <aside className="flex flex-col gap-5">
-          <div className={mobileTab === "rooms" ? "block" : "hidden lg:block"}>
-            <RoomRail
-              rooms={gameState.rooms}
-              activeRoomId={activeRoom?.id ?? "debug"}
+        <div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(360px,42%)_1fr] lg:items-stretch lg:gap-5">
+          <section aria-label="Chamber terminal and vault" className="flex min-w-0 flex-col gap-4">
+            {activeRoom && <RoomCard
+              room={activeRoom}
               serverTime={gameState.server_time}
-              onSelectRoom={(id) => {
-                handleSelectRoom(id);
-                setMobileTab("editor");
-              }}
-            />
-          </div>
-
-          <div className={mobileTab === "vault" ? "block" : "hidden lg:block"}>
+              onOpenRoom={handleOpenRoom}
+              onReattemptRoom={handleReattemptRoom}
+              onEnterNextRoom={handleEnterNextRoom}
+              nextRoomAvailable={nextRoomAvailable}
+              isOpening={isOpeningRoom}
+              isReattempting={isReattemptingRoom}
+              className="shrink-0"
+            />}
+            {activeRoom && <HintPanel room={activeRoom} hints={currentHints} className="shrink-0" />}
             <CodePieces
               rooms={gameState.rooms}
               canEscape={gameState.can_escape}
               escaped={gameState.team.escaped}
               onOpenFinalLock={() => setIsFinalLockOpen(true)}
+              className="shrink-0"
             />
-          </div>
-        </aside>
+          </section>
 
-        {/* Right Workspace: prompt and hints beside the editor on wide screens */}
-        <section aria-label="Coding workspace" className={`${mobileTab === "editor" || mobileTab === "results" ? "block" : "hidden"} min-w-0 lg:block`}>
-          {activeRoom && (
-            <>
-              {activeRoom.status === "unopened" ? (
-                <RoomCard
-                  room={activeRoom}
-                  serverTime={gameState.server_time}
-                  onOpenRoom={handleOpenRoom}
-                  onReattemptRoom={handleReattemptRoom}
-                  isOpening={isOpeningRoom}
-                  isReattempting={isReattemptingRoom}
-                />
-              ) : (
-                <div className="grid min-w-0 items-start gap-4 xl:items-stretch xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:gap-5">
-                  <div className={mobileTab === "editor"
-                    ? "flex min-w-0 flex-col gap-4 xl:h-[min(72vh,760px)] xl:min-h-[540px] xl:overflow-y-auto xl:rounded-xl xl:border xl:border-line xl:bg-surface/70 xl:p-3"
-                    : "hidden xl:flex xl:min-w-0 xl:flex-col xl:gap-4 xl:h-[min(72vh,760px)] xl:min-h-[540px] xl:overflow-y-auto xl:rounded-xl xl:border xl:border-line xl:bg-surface/70 xl:p-3"}>
-                    <RoomCard
-                      room={activeRoom}
-                      serverTime={gameState.server_time}
-                      onOpenRoom={handleOpenRoom}
-                      onReattemptRoom={handleReattemptRoom}
-                      isOpening={isOpeningRoom}
-                      isReattempting={isReattemptingRoom}
-                      className="xl:shrink-0 xl:border-0 xl:bg-transparent xl:shadow-none"
-                    />
-                    <HintPanel
-                      room={activeRoom}
-                      hints={currentHints}
-                      className="xl:shrink-0 xl:border-0 xl:bg-transparent"
-                    />
-                  </div>
+          <section aria-label="Override IDE and test console" className="flex min-w-0 flex-col gap-3">
+            {activeRoom ? <>
+              <CodeEditor
+                value={currentCode}
+                onChange={handleCodeChange}
+                onRun={handleRunCode}
+                readOnly={!isRoomInteractive}
+                height="calc(100vh - 350px)"
+                className="min-h-[400px] [&_.cm-editor]:min-h-[400px]"
+                language={activeLanguage}
+                onLanguageChange={handleLanguageChange}
+              />
+              <RunBar
+                onRun={handleRunCode}
+                isRunning={isRunning}
+                runPhase={runPhase}
+                isRateLimited={isRateLimited}
+                cooldownMs={cooldownMs}
+                onHint={handleRequestHint}
+                hintsAvailable={activeRoom.hints_available}
+                hintsUsed={activeRoom.hints_used}
+                isTakingHint={isTakingHint}
+                onResetStarter={handleResetStarter}
+                disabled={!isRoomInteractive}
+                error={runError}
+              />
+              <TestResults result={result} roomId={activeRoom.id} responseError={responseError} className="min-w-0" />
+            </> : <Skeleton className="min-h-[400px]" />}
+          </section>
+        </div>
 
-                  <div className="min-w-0">
-                    <div className={mobileTab === "editor" ? "flex flex-col gap-3" : "hidden xl:flex xl:flex-col xl:gap-3"}>
-                      <CodeEditor
-                        value={currentCode}
-                        onChange={handleCodeChange}
-                        onRun={handleRunCode}
-                        readOnly={!isRoomInteractive}
-                        height="min(60vh, 520px)"
-                        language={activeLanguage}
-                        onLanguageChange={handleLanguageChange}
-                      />
-
-                      <RunBar
-                        onRun={handleRunCode}
-                        isRunning={isRunning}
-                        runPhase={runPhase}
-                        isRateLimited={isRateLimited}
-                        cooldownMs={cooldownMs}
-                        onHint={handleRequestHint}
-                        hintsAvailable={activeRoom.hints_available}
-                        hintsUsed={activeRoom.hints_used}
-                        isTakingHint={isTakingHint}
-                        onResetStarter={handleResetStarter}
-                        disabled={!isRoomInteractive}
-                        error={runError}
-                      />
-                    </div>
-
-                    <div className={mobileTab === "results" ? "mt-3 block" : "mt-3 hidden xl:block"}>
-                      <TestResults result={result} roomId={activeRoom.id} responseError={responseError} />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      </div>
-
-      {/* Final Lock Modal */}
-      <FinalLock
-        open={isFinalLockOpen}
-        onClose={() => setIsFinalLockOpen(false)}
-        onSubmit={handleSubmitFinal}
-        isSubmitting={isSubmittingFinal}
-        escaped={gameState.team.escaped}
-        error={finalError}
-      />
+        <FinalLock
+          open={isFinalLockOpen}
+          onClose={() => setIsFinalLockOpen(false)}
+          onSubmit={handleSubmitFinal}
+          isSubmitting={isSubmittingFinal}
+          escaped={gameState.team.escaped}
+          error={finalError}
+        />
+        {celebration && <RoomClearCelebration
+          open={Boolean(celebration)}
+          roomNumber={celebration.roomNumber}
+          shard={celebration.shard}
+          speedBonus={celebration.speedBonus}
+          onEnterNext={() => handleEnterNextRoom(celebration.roomId)}
+          onStay={() => { handleSelectRoom(celebration.roomId); setCelebration(null); }}
+          onOpenFinalVault={() => { setCelebration(null); setIsFinalLockOpen(true); }}
+          onReviewSolution={() => { handleSelectRoom(celebration.roomId); setCelebration(null); }}
+        />}
       </div>
     </div>
   );

@@ -12,6 +12,8 @@ export interface RoomCardProps {
   serverTime: string;
   onOpenRoom: () => void;
   onReattemptRoom: () => void;
+  onEnterNextRoom?: () => void;
+  nextRoomAvailable?: boolean;
   isOpening?: boolean;
   isReattempting?: boolean;
   className?: string;
@@ -22,6 +24,8 @@ export function RoomCard({
   serverTime,
   onOpenRoom,
   onReattemptRoom,
+  onEnterNextRoom,
+  nextRoomAvailable = false,
   isOpening = false,
   isReattempting = false,
   className,
@@ -30,6 +34,7 @@ export function RoomCard({
   const isLocked = room.locked;
   const isSolved = room.status === "solved";
   const isExpired = room.status === "closed" || room.status === "expired";
+  const isCleared = isSolved || isExpired;
 
   return (
     <Card className={cn("relative overflow-hidden rounded-xl border-line bg-surface p-4 sm:p-5", className)}>
@@ -37,7 +42,7 @@ export function RoomCard({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-lavender">ROOM 0{room.number} // {room.topic}</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-lavender">SECTOR 0{room.number} // {isUnopened ? "SEALED CHAMBER" : room.topic}</span>
             <Badge
               variant={
                 isSolved
@@ -69,36 +74,26 @@ export function RoomCard({
 
       {/* Content */}
       <div className="mt-4">
-        {isUnopened && isLocked ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-elevated/40 p-6 text-center">
-            <div className="mb-2 grid h-12 w-12 place-items-center rounded-full border border-line bg-inset text-muted">
-              <Lock size={22} aria-hidden="true" />
+        {isUnopened ? (
+          <div className="relative flex min-h-64 flex-col items-center justify-center overflow-hidden rounded-xl border border-accent/25 bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.12),transparent_70%),linear-gradient(145deg,rgba(18,16,36,0.95),rgba(9,8,20,0.96))] p-6 text-center sm:p-8">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-3 rounded-lg border border-dashed border-violet/20" />
+            <div className="relative mb-3 grid h-12 w-12 place-items-center rounded-full border border-accent/35 bg-accent/10 text-accent shadow-[0_0_25px_-8px_rgba(139,92,246,0.7)]">
+              {isLocked ? <Lock size={22} aria-hidden="true" /> : <Clock3 size={22} aria-hidden="true" />}
             </div>
-            <h3 className="font-display text-base font-semibold text-ink">Room locked</h3>
-            <p className="mt-1 max-w-md text-sm leading-6 text-muted">
-              Solve the previous room first to unlock this room.
+            <p className="relative mono-label text-[10px] tracking-[0.2em] text-lavender">SECTOR 0{room.number} // SEALED CHAMBER</p>
+            <h3 className="relative mt-2 font-display text-xl font-semibold text-ink">{isLocked ? "Chamber sealed" : `Enter ${room.title}`}</h3>
+            <p className="relative mt-1 max-w-md text-sm leading-6 text-muted">
+              {isLocked ? "Solve the previous room first to unlock this chamber." : "Breach the chamber to begin its 15-minute timer. Solve it within 10 minutes to earn a +30 speed bonus."}
             </p>
-          </div>
-        ) : isUnopened ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-line bg-elevated/40 p-6 text-center">
-            <div className="mb-1 grid h-12 w-12 place-items-center rounded-full border border-warn/30 bg-warn/10 text-warn">
-              <Clock3 size={23} aria-hidden="true" />
-            </div>
-            <h3 className="font-display text-base font-semibold text-ink">
-              Ready to enter {room.title}?
-            </h3>
-            <p className="mt-1 max-w-md text-sm leading-6 text-muted">
-              Opening this room starts a strict 15-minute timer. Solved within 10 minutes awards a +30 speed bonus!
-            </p>
-            <Button
-              className="mt-4 shadow-[0_0_22px_-5px_rgba(139,92,246,0.6)]"
+            {!isLocked && <Button
+              className="relative mt-5 shadow-[0_0_22px_-5px_rgba(139,92,246,0.6)]"
               variant="primary"
               onClick={onOpenRoom}
               disabled={isOpening}
             >
               <Play size={15} />
-              {isOpening ? "Opening room…" : "Open Room · Start 15m Timer"}
-            </Button>
+              {isOpening ? "Breaching…" : "Breach Room (Start 15m Timer)"}
+            </Button>}
           </div>
         ) : (
           <div>
@@ -149,6 +144,11 @@ export function RoomCard({
                   </p>
                 )}
               </div>
+            )}
+            {isCleared && nextRoomAvailable && onEnterNextRoom && (
+              <Button variant="secondary" onClick={onEnterNextRoom} className="mt-4">
+                Enter Next Room →
+              </Button>
             )}
           </div>
         )}
