@@ -19,7 +19,7 @@ from app.services.js_runner import (
     _fatal,
 )
 
-COMPILE_TIMEOUT_SECONDS = 5
+COMPILE_TIMEOUT_SECONDS = 15
 EXEC_TIMEOUT_SECONDS = 2
 
 
