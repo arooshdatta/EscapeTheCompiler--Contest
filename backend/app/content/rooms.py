@@ -1,9 +1,4 @@
-"""The five rooms, as data.
-
-This file is the single source of truth for puzzle content. It lives in the
-backend on purpose: the browser only ever receives the parts a player is
-allowed to see (see schemas.RoomPublic).
-"""
+"""The five rooms, as data served to players by the API."""
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -11,10 +6,6 @@ from typing import Any
 from app.config import get_settings
 
 _SETTINGS = get_settings()
-
-
-def _caesar_encode(text: str, shift: int) -> str:
-    return "".join(chr((ord(char) - 65 + shift) % 26 + 65) for char in text)
 
 
 @dataclass(frozen=True)
@@ -40,427 +31,283 @@ class Room:
     code_piece: str
     starter_codes: dict[str, str] = field(default_factory=dict)
     entrypoints: dict[str, str] = field(default_factory=dict)
+    hints_by_language: dict[str, list[str]] | None = None
 
 
 ROOMS: tuple[Room, ...] = (
     Room(
         id="debug",
         number=1,
-        title="Debug Room",
-        topic="Debugging",
+        title="Debug Vault",
+        topic="Compiler Fault",
         prompt=(
-            "A maintenance bot damaged this room's array-summing routine. Find "
-            "and repair each defect. The diagnostic only reports how many remain."
+            "Repair weighted_checksum(nums). Ignore negative numbers, add each "
+            "non-negative even number once, and add each non-negative odd number "
+            "twice. Return the accumulated total."
         ),
         starter_code=(
-            "function sumArray(arr) {\n"
-            "  let sum = 1;\n"
-            "  for (let i = 0; i <= arr.length; i++ {\n"
-            "    sum + = arr[i];\n"
+            "function weightedChecksum(nums) {\n"
+            "  const total = 0;\n"
+            "  for (let i = 0; i <= nums.length; i++) {\n"
+            "    const val = nums[i];\n"
+            "    if (val < 0) break;\n"
+            "    if (val % 2 === 0); { total += val; }\n"
+            "    else { total += val * 2; }\n"
             "  }\n"
-            "  return arr.length;\n"
+            "  return total;\n"
             "}"
         ),
-        entrypoint="sumArray",
+        entrypoint="weightedChecksum",
         starter_codes={
             "javascript": (
-                "function sumArray(arr) {\n"
-                "  let sum = 1;\n"
-                "  for (let i = 0; i <= arr.length; i++ {\n"
-                "    sum + = arr[i];\n"
+                "function weightedChecksum(nums) {\n"
+                "  const total = 0;\n"
+                "  for (let i = 0; i <= nums.length; i++) {\n"
+                "    const val = nums[i];\n"
+                "    if (val < 0) break;\n"
+                "    if (val % 2 === 0); { total += val; }\n"
+                "    else { total += val * 2; }\n"
                 "  }\n"
-                "  return arr.length;\n"
+                "  return total;\n"
                 "}"
             ),
             "python": (
-                "def sum_array(arr: list[int]) -> int\n"
-                "    total = 1\n"
-                "    for i in range(len(arr) + 1)\n"
-                "        total -= arr[i]\n"
-                "    return total\n"
+                "def weighted_checksum(nums: list[int]) -> int:\n"
+                "    total = 0\n"
+                "    for i in range(len(nums))\n"
+                "        val = nums[i]\n"
+                "        if val < 0:\n"
+                "            continue\n"
+                "        if val % 2 = 0:\n"
+                "            total += val\n"
+                "        else:\n"
+                "            total =+ val * 2\n"
+                "            return total\n"
             ),
             "cpp": (
                 "#include <vector>\n\n"
-                "int sumArray(const std::vector<int>& arr) {\n"
-                "    int sum = 1;\n"
-                "    for (size_t i = 0; i <= arr.size(); ++i {\n"
-                "        sum + = arr[i];\n"
+                "int weightedChecksum(const std::vector<int>& nums) {\n"
+                "    int total;\n"
+                "    for (size_t i = 0; i <= nums.size(); ++i) {\n"
+                "        int val = nums[i];\n"
+                "        if (val < 0) continue;\n"
+                "        if (val % 2 = 0) total += val;\n"
+                "        else total += val * 2\n"
                 "    }\n"
-                "    return static_cast<int>(arr.size());\n"
+                "    return total;\n"
                 "}\n"
             ),
             "java": (
-                "import java.util.*;\n\n"
                 "public class Solution {\n"
-                "    public int sumArray(List<Integer> arr) {\n"
-                "        int sum = 1;\n"
-                "        for (int i = 0; i <= arr.size(); i++ {\n"
-                "            sum + = arr.get(i);\n"
+                "    public int weightedChecksum(int[] nums) {\n"
+                "        int total;\n"
+                "        for (int i = 0; i < nums.length(); i++) {\n"
+                "            int val = nums[i];\n"
+                "            if (val < 0) break;\n"
+                "            if (val % 2 = 0) total += val;\n"
+                "            else total += val * 2\n"
                 "        }\n"
-                "        return arr.size();\n"
+                "        return total;\n"
                 "    }\n"
                 "}\n"
             ),
         },
         entrypoints={
-            "javascript": "sumArray",
-            "python": "sum_array",
-            "cpp": "sumArray",
-            "java": "sumArray",
+            "javascript": "weightedChecksum",
+            "python": "weighted_checksum",
+            "cpp": "weightedChecksum",
+            "java": "weightedChecksum",
         },
         tests=(
-            TestCase(args=[[4, 6, 8]], expected=18, is_sample=True),
-            TestCase(args=[[-2, 3, 5]], expected=6, is_sample=True),
-            TestCase(args=[[11]], expected=11),
+            TestCase(args=[[1, 2, -3, 4, 5]], expected=18, is_sample=True),
+            TestCase(args=[[-5, -1, 0]], expected=0, is_sample=True),
+            TestCase(args=[[3, 7]], expected=20),
             TestCase(args=[[]], expected=0),
             TestCase(args=[[0]], expected=0),
-            TestCase(args=[[1, 1, 1, 1]], expected=4),
-            TestCase(args=[[-5, -4]], expected=-9),
-            TestCase(args=[[100, 200]], expected=300),
-            TestCase(args=[[3, -3, 1]], expected=1),
-            TestCase(args=[[1, 2, 3, 4]], expected=10),
+            TestCase(args=[[-4, 2, 3]], expected=8),
+            TestCase(args=[[2, 4, 6]], expected=12),
+            TestCase(args=[[1, 3, 5]], expected=18),
+            TestCase(args=[[-1, 1, 2, 3]], expected=10),
+            TestCase(args=[[10, -2, 11]], expected=32),
         ),
         hints=(
-            "The bug is in the for loop line.",
-            "The last valid index of an array is length - 1.",
-            "Change <= to < in the loop condition.",
+            "Skip a value with continue when it is negative; keep zero.",
+            "Use val % 2 == 0 for even values. Odd values count twice.",
+            "Accumulate with += and return total after the loop finishes.",
         ),
+        hints_by_language={
+            "python": [
+                "Keep the for-loop colon and use nums[i] for the current value.",
+                "Skip negatives with continue; compare parity with val % 2 == 0.",
+                "Use total += val * 2 for odds, and return after the loop.",
+            ],
+            "javascript": [
+                "A running total changes, so declare it with let; stop at i < nums.length.",
+                "Skip negatives with continue, and remove the semicolon after the if condition.",
+                "Even values add once, odd values add twice; return after the loop.",
+            ],
+            "cpp": [
+                "Initialize total to 0 and keep the index below nums.size().",
+                "Use == to compare parity; skip negative values with continue.",
+                "End each statement with a semicolon and return the accumulated total.",
+            ],
+            "java": [
+                "Initialize total to 0 and use nums.size() for a List.",
+                "Skip negatives with continue and compare parity using ==.",
+                "End each statement with a semicolon; return after the loop.",
+            ],
+        },
         code_piece=_SETTINGS.final_code[0],
     ),
     Room(
         id="stack",
         number=2,
-        title="Stack Room",
-        topic="Stack",
+        title="Signal Vault",
+        topic="First Unique Signal",
         prompt=(
-            "Complete evalPostfix(tokens). It receives an array like "
-            '["5","2","3","*","+","2","-"] and returns the numeric result. '
-            "Numbers are pushed on a stack; for an operator, pop two values and "
-            "push the result. Supported operators: + - * /"
+            "Complete firstUnique(s). Return the index of the first character "
+            "that appears exactly once, or -1 when every character repeats."
         ),
         starter_code=(
-            "function evalPostfix(tokens) {\n"
-            "  const stack = [];\n"
+            "function firstUnique(s) {\n"
             "  // your code here\n"
-            "  return stack.pop();\n"
+            "  return -1;\n"
             "}"
         ),
-        entrypoint="evalPostfix",
+        entrypoint="firstUnique",
         starter_codes={
-            "javascript": (
-                "function evalPostfix(tokens) {\n"
-                "  const stack = [];\n"
-                "  // your code here\n"
-                "  return stack.pop();\n"
-                "}"
-            ),
-            "python": (
-                "def eval_postfix(tokens: list[str]) -> int:\n"
-                "    stack = []\n"
-                "    # your code here\n"
-                "    return stack.pop() if stack else 0\n"
-            ),
-            "cpp": (
-                "#include <vector>\n"
-                "#include <string>\n\n"
-                "int evalPostfix(const std::vector<std::string>& tokens) {\n"
-                "    std::vector<int> stack;\n"
-                "    // your code here\n"
-                "    return stack.empty() ? 0 : stack.back();\n"
-                "}\n"
-            ),
-            "java": (
-                "import java.util.*;\n\n"
-                "public class Solution {\n"
-                "    public int evalPostfix(List<String> tokens) {\n"
-                "        Stack<Integer> stack = new Stack<>();\n"
-                "        // your code here\n"
-                "        return stack.isEmpty() ? 0 : stack.pop();\n"
-                "    }\n"
-                "}\n"
-            ),
+            "javascript": "function firstUnique(s) {\n  // your code here\n  return -1;\n}",
+            "python": "def first_unique(s: str) -> int:\n    # your code here\n    return -1\n",
+            "cpp": "#include <string>\n#include <unordered_map>\n\nint firstUnique(const std::string& s) {\n    // your code here\n    return -1;\n}\n",
+            "java": "public class Solution {\n    public int firstUnique(String s) {\n        // your code here\n        return -1;\n    }\n}\n",
         },
-        entrypoints={
-            "javascript": "evalPostfix",
-            "python": "eval_postfix",
-            "cpp": "evalPostfix",
-            "java": "evalPostfix",
-        },
+        entrypoints={"javascript": "firstUnique", "python": "first_unique", "cpp": "firstUnique", "java": "firstUnique"},
         tests=(
-            TestCase(args=[["8", "4", "-", "3", "*"]], expected=12, is_sample=True),
-            TestCase(args=[["9", "3", "/", "2", "+"]], expected=5, is_sample=True),
-            TestCase(args=[["7", "2", "*", "5", "-"]], expected=9, is_sample=True),
-            TestCase(args=[["2", "3", "+"]], expected=5),
-            TestCase(args=[["10", "2", "/"]], expected=5),
-            TestCase(args=[["3", "4", "+", "2", "*"]], expected=14),
-            TestCase(args=[["20", "5", "-", "3", "/"]], expected=5),
-            TestCase(args=[["2", "3", "4", "*", "+"]], expected=14),
-            TestCase(args=[["18", "3", "/", "2", "-"]], expected=4),
-            TestCase(args=[["5", "1", "2", "+", "4", "*", "+", "3", "-"]], expected=14),
+            TestCase(args=["leetcode"], expected=0, is_sample=True),
+            TestCase(args=["loveleetcode"], expected=2, is_sample=True),
+            TestCase(args=["aabb"], expected=-1, is_sample=True),
+            TestCase(args=["z"], expected=0),
+            TestCase(args=["aabbc"], expected=4),
+            TestCase(args=["abcabcde"], expected=6),
+            TestCase(args=[""], expected=-1),
+            TestCase(args=["aadadaad"], expected=-1),
+            TestCase(args=["swiss"], expected=1),
         ),
         hints=(
-            "Numbers are pushed. For an operator, pop two values.",
-            "Pop b first, then a, and compute a op b.",
-            "Switch on the token: if it is + - * / pop b, pop a and push the result; "
-            "else push Number(token).",
+            "Count how often each character appears.",
+            "Scan the string from left to right after counting.",
+            "Return the first index whose character count is one, or -1.",
         ),
         code_piece=_SETTINGS.final_code[1],
     ),
     Room(
         id="array",
         number=3,
-        title="Array Room",
-        topic="Binary search",
+        title="Greedy Vault",
+        topic="Peak Margin",
         prompt=(
-            "Complete searchRotated(arr, target). The sorted array was rotated, "
-            "for example [6,7,8,1,2,3,4,5]. Return the index of target, or -1 if it "
-            "is not there. Aim for O(log n)."
+            "Given daily prices, choose one day to buy and a later day to sell. "
+            "Return the maximum profit, or 0 when no positive profit is possible."
         ),
-        starter_code=(
-            "function searchRotated(arr, target) {\n"
-            "  let lo = 0, hi = arr.length - 1;\n"
-            "  // your code here\n"
-            "  return -1;\n"
-            "}"
-        ),
-        entrypoint="searchRotated",
+        starter_code="function maxProfit(prices) {\n  // your code here\n  return 0;\n}",
+        entrypoint="maxProfit",
         starter_codes={
-            "javascript": (
-                "function searchRotated(arr, target) {\n"
-                "  let lo = 0, hi = arr.length - 1;\n"
-                "  // your code here\n"
-                "  return -1;\n"
-                "}"
-            ),
-            "python": (
-                "def search_rotated(arr: list[int], target: int) -> int:\n"
-                "    lo, hi = 0, len(arr) - 1\n"
-                "    # your code here\n"
-                "    return -1\n"
-            ),
-            "cpp": (
-                "#include <vector>\n\n"
-                "int searchRotated(const std::vector<int>& arr, int target) {\n"
-                "    int lo = 0, hi = static_cast<int>(arr.size()) - 1;\n"
-                "    // your code here\n"
-                "    return -1;\n"
-                "}\n"
-            ),
-            "java": (
-                "import java.util.*;\n\n"
-                "public class Solution {\n"
-                "    public int searchRotated(List<Integer> arr, int target) {\n"
-                "        int lo = 0, hi = arr.size() - 1;\n"
-                "        // your code here\n"
-                "        return -1;\n"
-                "    }\n"
-                "}\n"
-            ),
+            "javascript": "function maxProfit(prices) {\n  // your code here\n  return 0;\n}",
+            "python": "def max_profit(prices: list[int]) -> int:\n    # your code here\n    return 0\n",
+            "cpp": "#include <vector>\n\nint maxProfit(const std::vector<int>& prices) {\n    // your code here\n    return 0;\n}\n",
+            "java": "import java.util.*;\n\npublic class Solution {\n    public int maxProfit(List<Integer> prices) {\n        // your code here\n        return 0;\n    }\n}\n",
         },
-        entrypoints={
-            "javascript": "searchRotated",
-            "python": "search_rotated",
-            "cpp": "searchRotated",
-            "java": "searchRotated",
-        },
+        entrypoints={"javascript": "maxProfit", "python": "max_profit", "cpp": "maxProfit", "java": "maxProfit"},
         tests=(
-            TestCase(args=[[10, 11, 12, 2, 3, 4, 5], 3], expected=4, is_sample=True),
-            TestCase(args=[[30, 40, 50, 5, 10, 20], 10], expected=4, is_sample=True),
-            TestCase(args=[[8, 9, 1, 2, 3, 4], 6], expected=-1, is_sample=True),
-            TestCase(args=[[2, 3, 4, 5, 1], 1], expected=4),
-            TestCase(args=[[], 1], expected=-1),
-            TestCase(args=[[1], 1], expected=0),
-            TestCase(args=[[4, 5, 6, 7, 0, 1, 2], 0], expected=4),
-            TestCase(args=[[4, 5, 6, 7, 0, 1, 2], 6], expected=2),
-            TestCase(args=[[6, 7, 1, 2, 3, 4, 5], 5], expected=6),
-            TestCase(args=[[5, 1, 3], 4], expected=-1),
+            TestCase(args=[[7, 1, 5, 3, 6, 4]], expected=5, is_sample=True),
+            TestCase(args=[[7, 6, 4, 3, 1]], expected=0, is_sample=True),
+            TestCase(args=[[1, 2]], expected=1, is_sample=True),
+            TestCase(args=[[]], expected=0),
+            TestCase(args=[[5]], expected=0),
+            TestCase(args=[[2, 4, 1]], expected=2),
+            TestCase(args=[[3, 3, 3]], expected=0),
+            TestCase(args=[[2, 1, 2, 0, 1]], expected=1),
+            TestCase(args=[[1, 5, 3, 8]], expected=7),
         ),
         hints=(
-            "Even in a rotated array, one half around mid is always sorted.",
-            "Check if arr[lo] <= arr[mid]: then the left half is sorted.",
-            "If target lies inside the sorted half, move into it; otherwise move to "
-            "the other half.",
+            "Track the lowest price seen so far.",
+            "At each day, compare selling today with the best profit so far.",
+            "Never sell before the buy day; keep the answer at least zero.",
         ),
         code_piece=_SETTINGS.final_code[2],
     ),
     Room(
         id="graph",
         number=4,
-        title="Graph Room",
-        topic="BFS",
+        title="Stack Vault",
+        topic="Valid Brackets",
         prompt=(
-            "Complete bfs(graph, start). graph is an object of neighbour lists, "
-            'already in alphabetical order, e.g. {A:["B","C"], ...}. Return the '
-            'visit order as one string, e.g. "ABCDEF".'
+            "Given a string s containing only (), [], and {}, return true when "
+            "every opening bracket is closed by the matching type in the correct "
+            "order; otherwise return false."
         ),
-        starter_code=(
-            "function bfs(graph, start) {\n"
-            "  const visited = {};\n"
-            "  const queue = [start];\n"
-            "  let order = \"\";\n"
-            "  // your code here\n"
-            "  return order;\n"
-            "}"
-        ),
-        entrypoint="bfs",
+        starter_code="function isValid(s) {\n  // your code here\n  return false;\n}",
+        entrypoint="isValid",
         starter_codes={
-            "javascript": (
-                "function bfs(graph, start) {\n"
-                "  const visited = {};\n"
-                "  const queue = [start];\n"
-                "  let order = \"\";\n"
-                "  // your code here\n"
-                "  return order;\n"
-                "}"
-            ),
-            "python": (
-                "def bfs(graph: dict[str, list[str]], start: str) -> str:\n"
-                "    visited = set()\n"
-                "    queue = [start]\n"
-                "    order = \"\"\n"
-                "    # your code here\n"
-                "    return order\n"
-            ),
-            "cpp": (
-                "#include <string>\n"
-                "#include <vector>\n"
-                "#include <map>\n\n"
-                "std::string bfs(const std::map<std::string, std::vector<std::string>>& graph, const std::string& start) {\n"
-                "    std::string order = \"\";\n"
-                "    // your code here\n"
-                "    return order;\n"
-                "}\n"
-            ),
-            "java": (
-                "import java.util.*;\n\n"
-                "public class Solution {\n"
-                "    public String bfs(Map<String, List<String>> graph, String start) {\n"
-                "        StringBuilder order = new StringBuilder();\n"
-                "        // your code here\n"
-                "        return order.toString();\n"
-                "    }\n"
-                "}\n"
-            ),
+            "javascript": "function isValid(s) {\n  // your code here\n  return false;\n}",
+            "python": "def is_valid(s: str) -> bool:\n    # your code here\n    return False\n",
+            "cpp": "#include <string>\n#include <vector>\n\nbool isValid(const std::string& s) {\n    // your code here\n    return false;\n}\n",
+            "java": "public class Solution {\n    public boolean isValid(String s) {\n        // your code here\n        return false;\n    }\n}\n",
         },
-        entrypoints={
-            "javascript": "bfs",
-            "python": "bfs",
-            "cpp": "bfs",
-            "java": "bfs",
-        },
+        entrypoints={"javascript": "isValid", "python": "is_valid", "cpp": "isValid", "java": "isValid"},
         tests=(
-            TestCase(
-                args=[
-                    {
-                        "A": ["B", "D"],
-                        "B": ["A", "C", "E"],
-                        "C": ["B", "F"],
-                        "D": ["A", "E"],
-                        "E": ["B", "D", "F"],
-                        "F": ["C", "E"],
-                    },
-                    "A",
-                ],
-                expected="ABDCEF",
-                is_sample=True,
-            ),
-            TestCase(
-                args=[{"M": ["N", "P"], "N": ["M", "Q"], "P": ["M"], "Q": ["N"]}, "M"],
-                expected="MNPQ",
-                is_sample=True,
-            ),
-            TestCase(args=[{"A": []}, "A"], expected="A", is_sample=True),
-            TestCase(args=[{"A": ["B"], "B": ["A"]}, "B"], expected="BA"),
-            TestCase(args=[{"S": ["A", "B", "C"], "A": ["S"], "B": ["S"], "C": ["S"]}, "S"], expected="SABC"),
-            TestCase(args=[{"A": ["B"], "B": ["A", "C"], "C": ["B", "D"], "D": ["C"]}, "A"], expected="ABCD"),
-            TestCase(args=[{"A": ["B", "C"], "B": ["A", "D"], "C": ["A", "D"], "D": ["B", "C"]}, "A"], expected="ABCD"),
-            TestCase(args=[{"A": ["B"], "B": ["A"], "X": ["Y"], "Y": ["X"]}, "X"], expected="XY"),
-            TestCase(args=[{}, "Z"], expected="Z"),
+            TestCase(args=["()"], expected=True, is_sample=True),
+            TestCase(args=["()[]{}"], expected=True, is_sample=True),
+            TestCase(args=["(]"], expected=False, is_sample=True),
+            TestCase(args=["([{}])"], expected=True),
+            TestCase(args=["([)]"], expected=False),
+            TestCase(args=[""], expected=True),
+            TestCase(args=["("], expected=False),
+            TestCase(args=["{[]}"], expected=True),
+            TestCase(args=["((()))"], expected=True),
         ),
         hints=(
-            "BFS uses a queue: take from the front, add neighbours to the back.",
-            "Mark a node visited when you add it, so it is never added twice.",
-            "while queue is not empty: node = queue.shift(); order += node; push "
-            "unvisited neighbours.",
+            "Keep a stack of opening brackets.",
+            "For a closing bracket, the stack top must be its matching opener.",
+            "The string is valid only if no mismatch occurs and the stack ends empty.",
         ),
         code_piece=_SETTINGS.final_code[3],
     ),
     Room(
         id="cipher",
         number=5,
-        title="Cipher Room",
-        topic="Logic",
+        title="Cipher Vault",
+        topic="Cipher Core",
         prompt=(
-            "Complete caesarDecode(text, shift). Each letter was shifted forward by "
-            "shift, so move it back, wrapping around the alphabet. Uppercase letters "
-            "only. The decoded word is the final password."
+            "Decode lowercase cipher text using a lowercase key. Shift each letter "
+            "back by its key letter (a=0 through z=25), repeating the key. Spaces "
+            "stay unchanged and do not advance the key position. For example, "
+            'cipher="rijvs uyvjn", key="key" decodes to "hello world".'
         ),
-        starter_code=(
-            "function caesarDecode(text, shift) {\n"
-            "  let out = \"\";\n"
-            "  // your code here\n"
-            "  return out;\n"
-            "}"
-        ),
-        entrypoint="caesarDecode",
+        starter_code="function decodeCipher(cipher, key) {\n  // your code here\n  return \"\";\n}",
+        entrypoint="decodeCipher",
         starter_codes={
-            "javascript": (
-                "function caesarDecode(text, shift) {\n"
-                "  let out = \"\";\n"
-                "  // your code here\n"
-                "  return out;\n"
-                "}"
-            ),
-            "python": (
-                "def caesar_decode(text: str, shift: int) -> str:\n"
-                "    out = \"\"\n"
-                "    # your code here\n"
-                "    return out\n"
-            ),
-            "cpp": (
-                "#include <string>\n\n"
-                "std::string caesarDecode(const std::string& text, int shift) {\n"
-                "    std::string out = \"\";\n"
-                "    // your code here\n"
-                "    return out;\n"
-                "}\n"
-            ),
-            "java": (
-                "import java.util.*;\n\n"
-                "public class Solution {\n"
-                "    public String caesarDecode(String text, int shift) {\n"
-                "        StringBuilder out = new StringBuilder();\n"
-                "        // your code here\n"
-                "        return out.toString();\n"
-                "    }\n"
-                "}\n"
-            ),
+            "javascript": "function decodeCipher(cipher, key) {\n  // your code here\n  return \"\";\n}",
+            "python": "def decode_cipher(cipher: str, key: str) -> str:\n    # your code here\n    return \"\"\n",
+            "cpp": "#include <string>\n\nstd::string decodeCipher(const std::string& cipher, const std::string& key) {\n    // your code here\n    return \"\";\n}\n",
+            "java": "public class Solution {\n    public String decodeCipher(String cipher, String key) {\n        // your code here\n        return \"\";\n    }\n}\n",
         },
-        entrypoints={
-            "javascript": "caesarDecode",
-            "python": "caesar_decode",
-            "cpp": "caesarDecode",
-            "java": "caesarDecode",
-        },
+        entrypoints={"javascript": "decodeCipher", "python": "decode_cipher", "cpp": "decodeCipher", "java": "decodeCipher"},
         tests=(
-            TestCase(
-                args=["KHOOR", 3],
-                expected="HELLO",
-                is_sample=True,
-            ),
-            TestCase(args=["BCD", 1], expected="ABC", is_sample=True),
-            TestCase(args=["ZRUOG", 3], expected="WORLD", is_sample=True),
-            TestCase(args=["A", 1], expected="Z"),
-            TestCase(args=["XYZ", 3], expected="UVW"),
-            TestCase(args=["A", 25], expected="B"),
-            TestCase(args=["", 3], expected=""),
-            TestCase(args=["MNBVC", 0], expected="MNBVC"),
-            TestCase(args=["FGHIJ", 5], expected="ABCDE"),
+            TestCase(args=["rijvs uyvjn", "key"], expected="hello world", is_sample=True),
+            TestCase(args=["b", "b"], expected="a", is_sample=True),
+            TestCase(args=["abc", "a"], expected="abc", is_sample=True),
+            TestCase(args=["z", "b"], expected="y"),
+            TestCase(args=["khoor", "d"], expected="hello"),
+            TestCase(args=["ifmmp xpsme", "b"], expected="hello world"),
+            TestCase(args=["abc xyz", "bc"], expected="zzb vxx"),
+            TestCase(args=["a b c", "z"], expected="b c d"),
+            TestCase(args=["", "key"], expected=""),
         ),
         hints=(
-            "Use charCodeAt and String.fromCharCode in JS, or ord/chr in Python. 'A' is 65.",
-            "Convert: (code - 65 - shift + 26) % 26 + 65.",
-            "Loop over text, apply the formula to each letter and append to out.",
+            "For each letter, subtract the key letter's offset from its offset from a.",
+            "Use modulo 26 so shifts wrap around the alphabet.",
+            "Advance the key index only for letters; copy spaces without advancing it.",
         ),
         code_piece=_SETTINGS.final_word,
     ),

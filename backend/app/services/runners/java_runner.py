@@ -76,7 +76,12 @@ def _generate_runner_source(room: Room) -> str:
     ]
 
     for idx, test in enumerate(room.tests):
-        args_str = ", ".join(_java_arg_literal(a) for a in test.args)
+        args_str = ", ".join(
+            "new int[]{" + ", ".join(str(value) for value in arg) + "}"
+            if room.id == "debug" and isinstance(arg, list)
+            else _java_arg_literal(arg)
+            for arg in test.args
+        )
         is_string_return = isinstance(test.expected, str)
 
         prefix = "," if idx > 0 else ""

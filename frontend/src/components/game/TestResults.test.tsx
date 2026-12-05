@@ -15,7 +15,7 @@ const result = (overrides: Partial<RunResult>): RunResult => ({
 });
 
 describe("TestResults", () => {
-  it("shows only the blind diagnostic count for Debug Room", () => {
+  it("shows only the blind diagnostic count for Debug Vault", () => {
     const markup = renderToStaticMarkup(
       createElement(TestResults, {
         roomId: "debug",

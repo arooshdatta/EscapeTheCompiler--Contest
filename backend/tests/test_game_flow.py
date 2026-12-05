@@ -14,70 +14,55 @@ from conftest import TEAM_PIN
 
 SOLUTIONS = {
     "debug": """
-function sumArray(arr) {
-  let sum = 0;
-  for (let i = 0; i < arr.length; i++) {
-    sum = sum + arr[i];
+function weightedChecksum(nums) {
+  let total = 0;
+  for (let i = 0; i < nums.length; i++) {
+    const val = nums[i];
+    if (val < 0) continue;
+    if (val % 2 === 0) total += val;
+    else total += val * 2;
   }
-  return sum;
+  return total;
 }
 """,
     "stack": """
-function evalPostfix(tokens) {
-  const stack = [];
-  for (const token of tokens) {
-    if ('+-*/'.includes(token)) {
-      const b = stack.pop();
-      const a = stack.pop();
-      if (token === '+') stack.push(a + b);
-      else if (token === '-') stack.push(a - b);
-      else if (token === '*') stack.push(a * b);
-      else stack.push(a / b);
-    } else {
-      stack.push(Number(token));
-    }
-  }
-  return stack.pop();
-}
-""",
-    "array": """
-function searchRotated(arr, target) {
-  let lo = 0, hi = arr.length - 1;
-  while (lo <= hi) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (arr[mid] === target) return mid;
-    if (arr[lo] <= arr[mid]) {
-      if (target >= arr[lo] && target < arr[mid]) hi = mid - 1;
-      else lo = mid + 1;
-    } else {
-      if (target > arr[mid] && target <= arr[hi]) lo = mid + 1;
-      else hi = mid - 1;
-    }
+function firstUnique(s) {
+  const counts = new Map();
+  for (const ch of s) counts.set(ch, (counts.get(ch) || 0) + 1);
+  for (let i = 0; i < s.length; i++) {
+    if (counts.get(s[i]) === 1) return i;
   }
   return -1;
 }
 """,
-    "graph": """
-function bfs(graph, start) {
-  const queue = [start];
-  const seen = { [start]: true };
-  let order = '';
-  while (queue.length) {
-    const node = queue.shift();
-    order += node;
-    for (const next of graph[node] || []) {
-      if (!seen[next]) { seen[next] = true; queue.push(next); }
-    }
+    "array": """
+function maxProfit(prices) {
+  let minPrice = Infinity, best = 0;
+  for (const price of prices) {
+    minPrice = Math.min(minPrice, price);
+    best = Math.max(best, price - minPrice);
   }
-  return order;
+  return best;
+}
+""",
+    "graph": """
+function isValid(s) {
+  const stack = [], pairs = { ')': '(', ']': '[', '}': '{' };
+  for (const ch of s) {
+    if ('([{'.includes(ch)) stack.push(ch);
+    else if (stack.pop() !== pairs[ch]) return false;
+  }
+  return stack.length === 0;
 }
 """,
     "cipher": """
-function caesarDecode(text, shift) {
-  let out = '';
-  for (const ch of text) {
-    const code = ch.charCodeAt(0);
-    out += String.fromCharCode(((code - 65 - shift + 26) % 26) + 65);
+function decodeCipher(cipher, key) {
+  let out = '', keyIndex = 0;
+  for (const ch of cipher) {
+    if (ch === ' ') { out += ch; continue; }
+    const shift = key.charCodeAt(keyIndex % key.length) - 97;
+    out += String.fromCharCode((ch.charCodeAt(0) - 97 - shift + 26) % 26 + 97);
+    keyIndex++;
   }
   return out;
 }
@@ -356,7 +341,7 @@ def test_python_code_execution_does_not_inherit_application_secrets(client, auth
     code = '''
 import os
 
-def eval_postfix(tokens):
+def first_unique(s):
     return {
         "jwt": os.environ.get("JWT_SECRET"),
         "supabase_key": os.environ.get("SUPABASE_SECRET_KEY"),
@@ -394,8 +379,8 @@ def test_debug_room_response_only_contains_blind_error_count(client, auth):
 
     assert response.status_code == 200, response.text
     payload = response.json()
-    assert payload["remaining_errors"] == 5
-    assert payload["summary_message"] == "5 errors still persist."
+    assert payload["remaining_errors"] == 4
+    assert payload["summary_message"] == "4 errors still persist."
     assert payload["fatal"] is None
     assert payload["passed"] is None and payload["total"] is None
     assert payload["cases"] == []
@@ -516,13 +501,26 @@ def test_hint_reduces_score_and_is_limited(client, auth):
     assert body["hints_available"] == 2
     assert body["hint"]
     assert body["state"]["rooms"][1]["hints"] == [body["hint"]]
-
     for _ in range(2):
         assert client.post("/api/game/rooms/stack/hint", headers=headers).status_code == 200
 
     exhausted = client.post("/api/game/rooms/stack/hint", headers=headers)
     assert exhausted.status_code == 409
     assert exhausted.json()["code"] == "no_hints_left"
+
+
+def test_debug_hints_are_returned_in_each_language(client, auth):
+    headers = auth()
+    response = client.post("/api/game/rooms/debug/hint", headers=headers)
+
+    assert response.status_code == 200, response.text
+    room = response.json()["state"]["rooms"][0]
+    assert room["hints_by_language"]["python"] == [
+        "Keep the for-loop colon and use nums[i] for the current value."
+    ]
+    assert room["hints_by_language"]["javascript"] == [
+        "A running total changes, so declare it with let; stop at i < nums.length."
+    ]
 
 
 def test_hint_and_solve_claims_use_compare_and_set(repo, auth):

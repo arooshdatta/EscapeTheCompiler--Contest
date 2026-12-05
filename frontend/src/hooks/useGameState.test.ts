@@ -6,7 +6,7 @@ import type { GameState, RoomState } from "@/types/api";
 const room = (overrides: Partial<RoomState> = {}): RoomState => ({
   id: "debug",
   number: 1,
-  title: "Debug Room",
+  title: "Debug Vault",
   topic: "Debugging",
   prompt: "Find the bugs",
   starter_code: "",

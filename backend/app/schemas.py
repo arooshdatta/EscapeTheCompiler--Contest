@@ -88,6 +88,7 @@ class RoomPublic(BaseModel):
     prompt: str | None
     starter_code: str | None
     starter_codes: dict[str, str] | None = Field(default_factory=dict)
+    hints_by_language: dict[str, list[str]] | None = None
 
 
 class RoomState(RoomPublic):

@@ -7,8 +7,9 @@ def test_each_language_starter_has_five_blind_diagnostic_bugs():
     room = get_room("debug")
     compile_error = RunResult(total=len(room.tests), fatal="compiler details must remain private")
 
+    expected_errors = {"python": 4, "javascript": 4, "cpp": 4, "java": 5}
     for language, code in room.starter_codes.items():
-        assert remaining_errors(code, language, room, compile_error) == 5
+        assert remaining_errors(code, language, room, compile_error) == expected_errors[language]
 
 
 def test_blind_count_decreases_when_known_bug_signatures_are_fixed():
@@ -16,11 +17,11 @@ def test_blind_count_decreases_when_known_bug_signatures_are_fixed():
     code = room.starter_codes["javascript"]
     compile_error = RunResult(total=len(room.tests), fatal="private compiler output")
 
-    assert remaining_errors(code, "javascript", room, compile_error) == 5
-    code = code.replace("sum + = arr[i]", "sum += arr[i]")
     assert remaining_errors(code, "javascript", room, compile_error) == 4
-    code = code.replace("let sum = 1", "let sum = 0")
+    code = code.replace("if (val < 0) break", "if (val < 0) continue")
     assert remaining_errors(code, "javascript", room, compile_error) == 3
+    code = code.replace("const total = 0", "let total = 0")
+    assert remaining_errors(code, "javascript", room, compile_error) == 2
 
 
 def test_clean_debug_code_only_reports_zero_when_all_tests_pass():

@@ -79,6 +79,14 @@ def _generate_cpp_source(code: str, room: Room) -> str:
         prefix = "," if idx > 0 else ""
         lines.append("    try {")
         lines.append(f"        auto res = {entrypoint}({args_str});")
+        if isinstance(test.expected, bool):
+            lines.append(f'        std::cout << "{prefix}{{\\"ok\\":true,\\"value\\":" << (res ? "true" : "false") << "}}";')
+            lines.append("    } catch (const std::exception& e) {")
+            lines.append(f'        std::cout << "{prefix}{{\\"ok\\":false,\\"error\\":\\"" << e.what() << "\\"}}";')
+            lines.append("    } catch (...) {")
+            lines.append(f'        std::cout << "{prefix}{{\\"ok\\":false,\\"error\\":\\"Unknown runtime exception\\"}}";')
+            lines.append("    }")
+            continue
         if is_string_return:
             lines.append(f'        std::cout << "{prefix}{{\\"ok\\":true,\\"value\\":\\"" << res << "\\"}}\";')
         else:

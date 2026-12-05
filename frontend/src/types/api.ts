@@ -22,6 +22,7 @@ export interface RoomPublic {
   prompt: string | null;
   starter_code: string | null;
   starter_codes: Partial<Record<SupportedLanguage, string>> | null;
+  hints_by_language?: Partial<Record<SupportedLanguage, string[]>> | null;
 }
 
 export interface RoomState extends RoomPublic {

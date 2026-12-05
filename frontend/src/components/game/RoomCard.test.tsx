@@ -8,7 +8,7 @@ import type { RoomState } from "@/types/api";
 const room = (overrides: Partial<RoomState> = {}): RoomState => ({
   id: "debug",
   number: 1,
-  title: "Debug Room",
+  title: "Debug Vault",
   topic: "Debugging",
   prompt: "Trace the program",
   starter_code: null,

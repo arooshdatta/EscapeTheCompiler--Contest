@@ -138,6 +138,14 @@ def _room_state(
         prompt=room.prompt if status != "unopened" and not locked else None,
         starter_code=room.starter_code if status != "unopened" and not locked else None,
         starter_codes=room.starter_codes if status != "unopened" and not locked else None,
+        hints_by_language=(
+            {
+                language: hints[:hints_used]
+                for language, hints in room.hints_by_language.items()
+            }
+            if room.hints_by_language
+            else None
+        ),
         status=status,
         locked=locked,
         elapsed_seconds=timers.room_elapsed(
@@ -389,7 +397,7 @@ async def run_code(
 
         remaining = remaining_errors(code, language, room, result)
         summary = (
-            "All errors resolved — Debug Room solved!"
+            "All errors resolved — Debug Vault solved!"
             if remaining == 0
             else f"{remaining} error{'s' if remaining != 1 else ''} still persist."
         )

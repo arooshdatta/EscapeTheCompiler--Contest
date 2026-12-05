@@ -478,7 +478,7 @@ export function PlayPage() {
   const currentCode =
     (activeRoom && (editorCodes[draftKey] ?? (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined))) ??
     getStarterCode(activeRoom, activeLanguage);
-  const currentHints = activeRoom?.hints ?? [];
+  const currentHints = activeRoom?.hints_by_language?.[activeLanguage] ?? activeRoom?.hints ?? [];
   const nextRoom = activeRoom && gameState.rooms.find((room) => room.number === activeRoom.number + 1);
   const nextRoomAvailable = Boolean(nextRoom && !nextRoom.locked);
   return (

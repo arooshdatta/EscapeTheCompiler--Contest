@@ -9,19 +9,14 @@ from app.services import code_runner
 def test_python_runner_correct_solution():
     room = get_room("stack")
     code = """
-def eval_postfix(tokens: list[str]) -> int:
-    stack = []
-    for t in tokens:
-        if t in "+-*/":
-            b = stack.pop()
-            a = stack.pop()
-            if t == "+": stack.append(a + b)
-            elif t == "-": stack.append(a - b)
-            elif t == "*": stack.append(a * b)
-            elif t == "/": stack.append(int(a / b))
-        else:
-            stack.append(int(t))
-    return stack[-1]
+def first_unique(s: str) -> int:
+    counts = {}
+    for ch in s:
+        counts[ch] = counts.get(ch, 0) + 1
+    for i, ch in enumerate(s):
+        if counts[ch] == 1:
+            return i
+    return -1
 """
     result = code_runner.run_tests(code, room, language="python")
     assert result.fatal is None
@@ -31,7 +26,7 @@ def eval_postfix(tokens: list[str]) -> int:
 
 def test_python_runner_wrong_answer():
     room = get_room("stack")
-    code = "def eval_postfix(tokens): return 9999"
+    code = "def first_unique(s): return 9999"
     result = code_runner.run_tests(code, room, language="python")
     assert result.fatal is None
     assert not result.all_passed
@@ -41,25 +36,25 @@ def test_python_runner_wrong_answer():
 def test_first_three_cases_and_failed_hidden_case_are_revealed():
     room = get_room("stack")
     code = '''
-def eval_postfix(tokens):
+def first_unique(s):
     values = {
-        ("8", "4", "-", "3", "*"): 12,
-        ("9", "3", "/", "2", "+"): 5,
-        ("7", "2", "*", "5", "-"): 9,
-        ("2", "3", "+"): 9999,
-        ("10", "2", "/"): 5,
+        "leetcode": 0,
+        "loveleetcode": 2,
+        "aabb": 9999,
+        "z": 9999,
+        "aabbc": 4,
     }
-    return values[tuple(tokens)]
+    return values[s]
 '''
     result = code_runner.run_tests(code, room, language="python")
 
     sample, third, failed_hidden = result.tests[0], result.tests[2], result.tests[3]
     assert sample.input == room.tests[0].args
     assert sample.expected == room.tests[0].expected
-    assert sample.actual == 12
+    assert sample.actual == 0
     assert third.input == room.tests[2].args
     assert third.expected == room.tests[2].expected
-    assert third.actual == 9
+    assert third.actual == 9999
     assert failed_hidden.input == room.tests[3].args
     assert failed_hidden.expected == room.tests[3].expected
     assert failed_hidden.actual == 9999
@@ -79,7 +74,7 @@ def test_each_room_has_sample_and_hidden_test_coverage():
 
 def test_python_runner_syntax_error():
     room = get_room("stack")
-    code = "def eval_postfix(tokens): return 0 +"
+    code = "def first_unique(s): return 0 +"
     result = code_runner.run_tests(code, room, language="python")
     assert result.fatal is not None
     assert "Syntax" in result.fatal or "error" in result.fatal
@@ -120,12 +115,15 @@ def test_cpp_runner_correct_solution():
     code = """
 #include <vector>
 
-int sumArray(const std::vector<int>& arr) {
-    int sum = 0;
-    for (size_t i = 0; i < arr.size(); ++i) {
-        sum += arr[i];
+int weightedChecksum(const std::vector<int>& nums) {
+    int total = 0;
+    for (size_t i = 0; i < nums.size(); ++i) {
+        int val = nums[i];
+        if (val < 0) continue;
+        if (val % 2 == 0) total += val;
+        else total += val * 2;
     }
-    return sum;
+    return total;
 }
 """
     result = code_runner.run_tests(code, room, language="cpp")
@@ -136,10 +134,32 @@ int sumArray(const std::vector<int>& arr) {
 
 def test_cpp_runner_compilation_error():
     room = get_room("debug")
-    code = "int sumArray(const std::vector<int>& arr) { return undefined_var; }"
+    code = "int weightedChecksum(const std::vector<int>& nums) { return undefined_var; }"
     result = code_runner.run_tests(code, room, language="cpp")
     assert result.fatal is not None
     assert "Compilation error" in result.fatal
+
+
+def test_cpp_runner_serializes_bracket_results_as_json_booleans():
+    room = get_room("graph")
+    code = """
+bool isValid(const std::string& s) {
+    std::vector<char> stack;
+    for (char ch : s) {
+        if (ch == '(' || ch == '[' || ch == '{') stack.push_back(ch);
+        else {
+            if (stack.empty()) return false;
+            char open = stack.back();
+            stack.pop_back();
+            if ((ch == ')' && open != '(') || (ch == ']' && open != '[') || (ch == '}' && open != '{')) return false;
+        }
+    }
+    return stack.empty();
+}
+"""
+    result = code_runner.run_tests(code, room, language="cpp")
+    assert result.fatal is None
+    assert result.all_passed
 
 
 def test_java_runner_correct_solution():
@@ -148,12 +168,14 @@ def test_java_runner_correct_solution():
 import java.util.*;
 
 public class Solution {
-    public int sumArray(List<Integer> arr) {
-        int sum = 0;
-        for (int i = 0; i < arr.size(); i++) {
-            sum += arr.get(i);
+    public int weightedChecksum(int[] nums) {
+        int total = 0;
+        for (int val : nums) {
+            if (val < 0) continue;
+            if (val % 2 == 0) total += val;
+            else total += val * 2;
         }
-        return sum;
+        return total;
     }
 }
 """
