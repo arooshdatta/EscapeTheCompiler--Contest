@@ -13,7 +13,8 @@ import time
 from datetime import datetime
 from typing import Any, Callable, Protocol
 
-from supabase import Client, create_client
+import httpx
+from supabase import Client, ClientOptions, create_client
 
 from app.clock import from_iso, to_iso, utcnow
 from app.config import Settings
@@ -213,7 +214,19 @@ class Repository(Protocol):
 
 class SupabaseRepository:
     def __init__(self, url: str, service_role_key: str) -> None:
-        self.client: Client = create_client(url, service_role_key)
+        http_client = httpx.Client(
+            http2=False,
+            limits=httpx.Limits(
+                max_connections=100,
+                max_keepalive_connections=50,
+            ),
+            timeout=15.0,
+        )
+        self.client: Client = create_client(
+            url,
+            service_role_key,
+            options=ClientOptions(httpx_client=http_client),
+        )
 
     def get_active_event(self) -> Event | None:
         rows = (

@@ -6,6 +6,7 @@ guess what changed.
 """
 
 from datetime import datetime, timedelta
+import asyncio
 from math import ceil
 
 from app.clock import utcnow
@@ -321,20 +322,20 @@ async def run_code(
     repo: Repository, team: Team, room_id: str, code: str, language: str = "javascript"
 ) -> RunOut:
     room = get_room(room_id)
-    team, event, progress, now = _prepare(repo, team)
+    team, event, progress, now = await asyncio.to_thread(_prepare, repo, team)
     _ensure_racing(team, event, now)
     _ensure_unlocked(room.id, progress)
 
     existing = progress.get(room.id)
     if existing is None:
-        _freeze_active_progress(repo, progress, now, except_room=room.id)
+        await asyncio.to_thread(_freeze_active_progress, repo, progress, now, room.id)
         existing = Progress(team_id=team.id, room_id=room.id, opened_at=now, active_since=now)
         progress[room.id] = existing
-        repo.save_progress(existing)
+        await asyncio.to_thread(repo.save_progress, existing)
     elif existing.active_since is None:
-        _freeze_active_progress(repo, progress, now, except_room=room.id)
+        await asyncio.to_thread(_freeze_active_progress, repo, progress, now, room.id)
         existing.active_since = now
-        repo.save_progress(existing)
+        await asyncio.to_thread(repo.save_progress, existing)
 
     if existing.solved_at is not None:
         raise ApiError("room_solved", "You already solved this room.", status=409)
@@ -346,13 +347,13 @@ async def run_code(
             status=409,
         )
 
-    _enforce_rate_limit(repo, team, room.id, now)
+    await asyncio.to_thread(_enforce_rate_limit, repo, team, room.id, now)
 
     from app.services.runner_client import execute
 
     result = await execute(code, room, language, str(team.id))
 
-    repo.add_submission(
+    await asyncio.to_thread(repo.add_submission,
         Submission(
             team_id=team.id,
             room_id=room.id,
@@ -367,21 +368,22 @@ async def run_code(
 
     if result.all_passed:
         for _ in range(len(room.hints) + 2):
-            current = repo.get_progress(team.id, room.id)
+            current = await asyncio.to_thread(repo.get_progress, team.id, room.id)
             if current is None or current.solved_at is not None:
                 break
             solved_at = utcnow()
-            if repo.claim_solve(team.id, room.id, current.hints_used, solved_at):
+            if await asyncio.to_thread(repo.claim_solve, team.id, room.id, current.hints_used, solved_at):
                 current.solved_at = solved_at
                 current.elapsed_seconds = timers.room_elapsed(current, solved_at)
                 current.active_since = None
-                repo.save_progress(current)
+                await asyncio.to_thread(repo.save_progress, current)
                 break
-        latest = repo.get_progress(team.id, room.id)
+        latest = await asyncio.to_thread(repo.get_progress, team.id, room.id)
         if latest is not None:
             progress[room.id] = latest
 
-    state = build_state(team, _event_for(repo, team), progress, utcnow())
+    latest_event = await asyncio.to_thread(_event_for, repo, team)
+    state = build_state(team, latest_event, progress, utcnow())
     if room.id == "debug":
         from app.services.debug_diagnostics import remaining_errors
 
