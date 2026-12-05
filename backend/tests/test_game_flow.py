@@ -7,9 +7,9 @@ JWT auth, the game rules, and the Node sandbox.
 from datetime import timedelta
 
 from app.clock import utcnow
-from app.config import get_settings
 from app.models import Progress, Submission
 from app.security import verify_passcode
+from app.services.room_codes import final_escape_code, room_code
 from conftest import TEAM_PIN
 
 SOLUTIONS = {
@@ -220,6 +220,8 @@ def test_rooms_require_team_token_and_hide_unopened_content(client, auth):
     assert all(room["prompt"] is None for room in response.json())
     assert all(room["starter_codes"] is None for room in response.json())
     assert [room["id"] for room in response.json()] == ROOM_ORDER
+    state = client.get("/api/game/state", headers=headers).json()
+    assert all(room["code_piece"] is None for room in state["rooms"])
 
 
 def test_room_open_and_run_are_blocked_before_event_start(client, auth, repo):
@@ -428,6 +430,7 @@ def test_full_run_solves_every_room_and_escapes(client, auth, repo):
     assert all(room["prompt"] is None for room in state["rooms"])
     assert all(room["starter_codes"] is None for room in state["rooms"])
     assert state["can_escape"] is False
+    team = repo.find_team(repo.get_active_event().id, auth.team_code)
 
     for room_id, solution in SOLUTIONS.items():
         response = client.post(
@@ -438,6 +441,8 @@ def test_full_run_solves_every_room_and_escapes(client, auth, repo):
         assert response.status_code == 200, response.text
         body = response.json()
         assert body["fatal"] is None, body
+        current_room = next(room for room in body["state"]["rooms"] if room["id"] == room_id)
+        assert current_room["code_piece"] == room_code(team.id, room_id)
         if room_id == "debug":
             assert body["cases"] == []
             assert body["remaining_errors"] == 0
@@ -455,28 +460,29 @@ def test_full_run_solves_every_room_and_escapes(client, auth, repo):
     for expected_attempts in range(20):
         assert repo.claim_final_attempt(team.id, expected_attempts, utcnow())
     exhausted = client.post(
-        "/api/game/final", json={"code": "0000", "word": "NOPE"}, headers=headers
+        "/api/game/final", json={"code": "0"}, headers=headers
     )
     assert exhausted.status_code == 429
     assert exhausted.json()["code"] == "final_attempts_exhausted"
     repo.reset_final_attempts(team.id)
 
     wrong = client.post(
-        "/api/game/final", json={"code": "0000", "word": "NOPE"}, headers=headers
+        "/api/game/final", json={"code": "0"}, headers=headers
     )
     assert wrong.status_code == 400
     assert wrong.json()["code"] == "bad_final"
 
     cooldown = client.post(
-        "/api/game/final", json={"code": "0000", "word": "NOPE"}, headers=headers
+        "/api/game/final", json={"code": "0"}, headers=headers
     )
     assert cooldown.status_code == 429
     assert cooldown.json()["code"] == "too_fast"
     repo.teams[team.id].final_last_attempt_at = utcnow() - timedelta(seconds=3)
 
+    expected_code = final_escape_code(team.id)
     final = client.post(
         "/api/game/final",
-        json={"code": get_settings().final_code, "word": get_settings().final_word},
+        json={"code": f" \n{expected_code.lower()}\t "},
         headers=headers,
     )
     assert final.status_code == 200, final.text
@@ -488,6 +494,32 @@ def test_full_run_solves_every_room_and_escapes(client, auth, repo):
     assert board["total_teams"] == 1
     assert board["rows"][0]["code"] == auth.team_code
     assert board["rows"][0]["score"] == 700
+
+
+def test_team_cannot_escape_with_another_teams_room_codes(client, auth, repo):
+    team_a_headers = auth("Team A")
+    event_id = repo.get_active_event().id
+    team_a_id = repo.find_team(event_id, auth.team_code).id
+    team_b_headers = auth("Team B")
+    team_b_id = repo.find_team(event_id, auth.team_code).id
+
+    for room_id, solution in SOLUTIONS.items():
+        solved = client.post(
+            f"/api/game/rooms/{room_id}/run",
+            json={"code": solution},
+            headers=team_a_headers,
+        )
+        assert solved.status_code == 200, solved.text
+
+    foreign_code = final_escape_code(team_b_id)
+    rejected = client.post(
+        "/api/game/final",
+        json={"code": foreign_code},
+        headers=team_a_headers,
+    )
+    assert rejected.status_code == 400
+    assert rejected.json()["code"] == "bad_final"
+    assert room_code(team_a_id, "debug") != room_code(team_b_id, "debug")
 
 
 def test_hint_reduces_score_and_is_limited(client, auth):
@@ -620,7 +652,7 @@ def test_room_closes_after_fifteen_minutes(client, auth, repo):
     state = client.get("/api/game/state", headers=headers).json()
     stack = state["rooms"][1]
     assert stack["status"] == "closed"
-    assert stack["code_piece"] == get_settings().final_code[1]
+    assert stack["code_piece"] is None
 
     response = client.post(
         "/api/game/rooms/stack/run",

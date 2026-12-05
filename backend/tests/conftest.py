@@ -17,8 +17,6 @@ os.environ.update(
         "RUNNER_MODE": "local",
         "RUNNER_URL": "",
         "ORGANIZER_PASSCODE": ORGANIZER_PASSCODE,
-        "FINAL_CODE": "7281",
-        "FINAL_WORD": "NEXUS",
         "SUPABASE_URL": "https://test-only.invalid",
         "SUPABASE_SECRET_KEY": TEST_SUPABASE_SECRET,
     }

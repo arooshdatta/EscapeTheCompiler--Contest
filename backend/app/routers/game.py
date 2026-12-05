@@ -79,4 +79,4 @@ def final_lock(
     team: Team = Depends(get_current_team),
     repo: Repository = Depends(get_repository),
 ) -> FinalOut:
-    return game.submit_final(repo, team, body.code, body.word)
+    return game.submit_final(repo, team, body.code)

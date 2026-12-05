@@ -10,7 +10,6 @@ import asyncio
 from math import ceil
 
 from app.clock import utcnow
-from app.config import get_settings
 from app.content.rooms import ROOMS, get_room
 from app.errors import ApiError
 from app.models import Event, Progress, Submission, Team
@@ -28,6 +27,7 @@ from app.schemas import (
 )
 from app.services import code_runner, scoring, timers
 from app.services.js_runner import RunResult
+from app.services.room_codes import final_escape_code, room_code
 
 RUNS_PER_MINUTE_PER_TEAM = 15
 MAX_SUBMISSIONS_PER_ROOM = 100
@@ -122,12 +122,12 @@ def team_out(team: Team, score: int) -> TeamOut:
 
 
 def _room_state(
-    room_id: str, progress: Progress | None, event: Event, now: datetime,
+    room_id: str, team_id: str, progress: Progress | None, event: Event, now: datetime,
     locked: bool = False,
 ) -> RoomState:
     room = get_room(room_id)
     status = timers.room_status(progress, event, now)
-    revealed = status in ("solved", "closed")
+    solved = status == "solved"
     hints_used = progress.hints_used if progress else 0
 
     return RoomState(
@@ -158,7 +158,7 @@ def _room_state(
         hints_used=hints_used,
         hints_available=max(0, len(room.hints) - hints_used),
         hints=room.hints[:hints_used],
-        code_piece=room.code_piece if revealed else None,
+        code_piece=room_code(team_id, room.id) if solved else None,
     )
 
 
@@ -171,9 +171,9 @@ def build_state(
     for room in ROOMS:
         room_progress = progress.get(room.id)
         locked = not previous_solved
-        rooms.append(_room_state(room.id, room_progress, event, now, locked))
+        rooms.append(_room_state(room.id, team.id, room_progress, event, now, locked))
         previous_solved = bool(room_progress and room_progress.solved_at is not None)
-    all_done = all(room.status in ("solved", "closed") for room in rooms)
+    all_done = all(room.status == "solved" for room in rooms)
 
     return GameState(
         server_time=now,
@@ -463,24 +463,21 @@ def take_hint(repo: Repository, team: Team, room_id: str) -> HintOut:
     )
 
 
-def submit_final(repo: Repository, team: Team, code: str, word: str) -> FinalOut:
+def submit_final(repo: Repository, team: Team, code: str) -> FinalOut:
     team, event, progress, now = _prepare(repo, team)
     _ensure_racing(team, event, now)
 
     statuses = [timers.room_status(progress.get(room.id), event, now) for room in ROOMS]
-    if not all(status in ("solved", "closed") for status in statuses):
+    if not all(status == "solved" for status in statuses):
         raise ApiError(
             "rooms_remaining",
-            "Finish or close every room before opening the final lock.",
+            "Solve every room before opening the final lock.",
             status=409,
         )
 
     _claim_final_attempt(repo, team, now)
-    settings = get_settings()
-    solved = (
-        code.strip() == settings.final_code
-        and word.strip().upper() == settings.final_word
-    )
+    submitted_code = code.strip().upper()
+    solved = submitted_code == final_escape_code(team.id)
 
     team = repo.get_team(team.id) or team
     if solved:
@@ -493,7 +490,7 @@ def submit_final(repo: Repository, team: Team, code: str, word: str) -> FinalOut
     if not solved:
         raise ApiError(
             "bad_final",
-            "The lock did not open. Check the four digits in room order and the word.",
+            "The escape code did not match your team's five vault codes.",
         )
 
     state = build_state(team, event, progress, utcnow())

@@ -128,11 +128,11 @@ export const api = {
   hint: (token: string, roomId: string) =>
     request<HintResult>(`/api/game/rooms/${roomId}/hint`, { method: "POST", token }),
 
-  final: (token: string, code: string, word: string) =>
+  final: (token: string, code: string) =>
     request<FinalResult>("/api/game/final", {
       method: "POST",
       token,
-      body: { code, word },
+      body: { code },
     }),
 
   leaderboard: () => request<Leaderboard>("/api/leaderboard"),

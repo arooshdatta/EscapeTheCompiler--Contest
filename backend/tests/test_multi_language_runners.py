@@ -92,7 +92,6 @@ def test_python_runner_does_not_inherit_jwt_secret(monkeypatch):
         entrypoint="read_secret",
         tests=(RoomTestCase(args=[], expected=None),),
         hints=(),
-        code_piece="",
         entrypoints={"python": "read_secret"},
     )
     code = """

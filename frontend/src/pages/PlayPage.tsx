@@ -325,20 +325,20 @@ export function PlayPage() {
     });
   }, [activeRoom, activeLanguage, team]);
 
-  // Submit final lock code + word
+  // Submit the five room codes assembled in vault order.
   const handleSubmitFinal = useCallback(
-    async (code: string, word: string) => {
+    async (code: string) => {
       if (!token) return false;
       setIsSubmittingFinal(true);
       setFinalError("");
       try {
-        const res = await api.final(token, code, word);
+        const res = await api.final(token, code);
         if (res.state) {
           queryClient.setQueryData(["game-state", token], res.state);
         }
         return true;
       } catch (err) {
-        setFinalError(err instanceof ApiError ? err.message : "The passcode or keyword did not match.");
+        setFinalError(err instanceof ApiError ? err.message : "The escape code did not match.");
         return false;
       } finally {
         setIsSubmittingFinal(false);
@@ -548,6 +548,7 @@ export function PlayPage() {
           onSubmit={handleSubmitFinal}
           isSubmitting={isSubmittingFinal}
           escaped={gameState.team.escaped}
+          codeLength={gameState.rooms.reduce((length, room) => length + (room.code_piece?.length ?? 0), 0)}
           error={finalError}
         />
         {celebration && <RoomClearCelebration

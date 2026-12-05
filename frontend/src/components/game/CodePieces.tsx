@@ -49,7 +49,7 @@ export function CodePieces({ rooms, canEscape, escaped, onOpenFinalLock, classNa
             >
               <span className="font-mono text-[9px] text-muted">0{room.number}</span>
               {revealed ? <Unlock size={12} className="text-accent" aria-label="Shard revealed" /> : room.locked ? <Lock size={12} className="text-faint" aria-label="Chamber locked" /> : <span className="h-3 font-mono text-[10px] text-faint" aria-label="Shard not yet revealed">?</span>}
-              <span className={cn("max-w-full truncate font-mono text-xs font-bold", revealed ? "text-lavender" : "text-faint")}>
+              <span className={cn("max-w-full break-all font-mono text-[9px] font-bold leading-tight", revealed ? "text-lavender" : "text-faint")}>
                 {room.code_piece ?? "?"}
               </span>
             </div>

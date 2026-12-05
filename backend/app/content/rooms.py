@@ -3,10 +3,6 @@
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.config import get_settings
-
-_SETTINGS = get_settings()
-
 
 @dataclass(frozen=True)
 class TestCase:
@@ -28,7 +24,6 @@ class Room:
     entrypoint: str
     tests: tuple[TestCase, ...]
     hints: tuple[str, ...]
-    code_piece: str
     starter_codes: dict[str, str] = field(default_factory=dict)
     entrypoints: dict[str, str] = field(default_factory=dict)
     hints_by_language: dict[str, list[str]] | None = None
@@ -157,7 +152,6 @@ ROOMS: tuple[Room, ...] = (
                 "End each statement with a semicolon; return after the loop.",
             ],
         },
-        code_piece=_SETTINGS.final_code[0],
     ),
     Room(
         id="stack",
@@ -198,7 +192,6 @@ ROOMS: tuple[Room, ...] = (
             "Scan the string from left to right after counting.",
             "Return the first index whose character count is one, or -1.",
         ),
-        code_piece=_SETTINGS.final_code[1],
     ),
     Room(
         id="array",
@@ -234,7 +227,6 @@ ROOMS: tuple[Room, ...] = (
             "At each day, compare selling today with the best profit so far.",
             "Never sell before the buy day; keep the answer at least zero.",
         ),
-        code_piece=_SETTINGS.final_code[2],
     ),
     Room(
         id="graph",
@@ -271,7 +263,6 @@ ROOMS: tuple[Room, ...] = (
             "For a closing bracket, the stack top must be its matching opener.",
             "The string is valid only if no mismatch occurs and the stack ends empty.",
         ),
-        code_piece=_SETTINGS.final_code[3],
     ),
     Room(
         id="cipher",
@@ -309,7 +300,6 @@ ROOMS: tuple[Room, ...] = (
             "Use modulo 26 so shifts wrap around the alphabet.",
             "Advance the key index only for letters; copy spaces without advancing it.",
         ),
-        code_piece=_SETTINGS.final_word,
     ),
 )
 

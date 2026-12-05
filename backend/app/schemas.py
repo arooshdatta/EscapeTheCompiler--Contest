@@ -166,8 +166,7 @@ class HintOut(BaseModel):
 
 
 class FinalRequest(Strict):
-    code: str = Field(max_length=10)
-    word: str = Field(max_length=40)
+    code: str = Field(max_length=80)
 
 
 class FinalOut(BaseModel):

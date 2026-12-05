@@ -15,26 +15,26 @@ import { Field, Input } from "@/components/ui/input";
 export interface FinalLockProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (code: string, word: string) => Promise<boolean>;
+  onSubmit: (code: string) => Promise<boolean>;
   isSubmitting: boolean;
   escaped: boolean;
+  codeLength: number;
   error?: string | null;
 }
 
-export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped, error }: FinalLockProps) {
-  const [digits, setDigits] = useState(["", "", "", ""]);
-  const [word, setWord] = useState("");
+export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped, codeLength, error }: FinalLockProps) {
+  const [code, setCode] = useState("");
   const [validationError, setValidationError] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const code = digits.join("");
-    if (code.length !== 4 || !word.trim()) {
-      setValidationError("Enter all four digits and the decoded word.");
+    const assembledCode = code.replace(/\s/g, "");
+    if (assembledCode.length !== codeLength) {
+      setValidationError(`Enter all ${codeLength} characters from the five room codes.`);
       return;
     }
     setValidationError("");
-    const success = await onSubmit(code, word.trim());
+    const success = await onSubmit(assembledCode);
     if (success) {
       toast.success("System rebooted! Your team has escaped (+50 pts)!");
     }
@@ -51,7 +51,7 @@ export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped, erro
           <DialogDescription>
             {escaped
               ? "Your team entered the correct passcode and escaped the compiler. Check the leaderboard for your official standing!"
-              : "Combine the four digit pieces and the decoded word to reboot the system."}
+              : "Join the five room codes in vault order to reboot the system."}
           </DialogDescription>
         </DialogHeader>
 
@@ -66,42 +66,14 @@ export function FinalLock({ open, onClose, onSubmit, isSubmitting, escaped, erro
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            <Field label="Four-digit passcode" htmlFor="final-code-1" hint="Enter each digit">
-              <div className="grid grid-cols-4 gap-2">
-                {digits.map((digit, index) => (
-                  <Input
-                    key={index}
-                    id={`final-code-${index + 1}`}
-                    aria-label={`Passcode digit ${index + 1}`}
-                    inputMode="numeric"
-                    pattern="[0-9]"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(event) => {
-                      const value = event.target.value.replace(/\D/g, "").slice(-1);
-                      setDigits((current) => current.map((part, i) => i === index ? value : part));
-                      setValidationError("");
-                      if (value && index < 3) document.getElementById(`final-code-${index + 2}`)?.focus();
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Backspace" && !digit && index > 0) {
-                        document.getElementById(`final-code-${index}`)?.focus();
-                      }
-                    }}
-                    className="h-14 rounded-lg border-line bg-bg px-1 text-center font-mono text-2xl font-bold tracking-widest"
-                    autoComplete="off"
-                    required
-                  />
-                ))}
-              </div>
-            </Field>
-
-            <Field label="Decoded word" htmlFor="final-word">
+            <Field label={`${codeLength}-character escape code`} htmlFor="final-code" hint="Combine the five vault codes in order">
               <Input
-                id="final-word"
-                placeholder="the decoded word"
-                value={word}
-                onChange={(event) => { setWord(event.target.value.toUpperCase()); setValidationError(""); }}
+                id="final-code"
+                aria-label="Escape code"
+                placeholder="enter all five room codes"
+                value={code}
+                maxLength={codeLength || 40}
+                onChange={(event) => { setCode(event.target.value.toUpperCase()); setValidationError(""); }}
                 className="h-14 w-full rounded-lg border-line bg-bg font-mono text-lg tracking-widest uppercase placeholder:normal-case placeholder:tracking-normal placeholder:text-faint"
                 autoComplete="off"
                 required
