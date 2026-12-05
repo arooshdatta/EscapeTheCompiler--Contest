@@ -11,22 +11,18 @@ import { HintPanel } from "@/components/game/HintPanel";
 import { RoomCard } from "@/components/game/RoomCard";
 import { RoomClearCelebration } from "@/components/game/RoomClearCelebration";
 import { RunBar } from "@/components/game/RunBar";
+import { ProctoringNotice } from "@/components/game/ProctoringNotice";
 import { TestResults } from "@/components/game/TestResults";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { focusRoomOnce, isEventActive, pauseFocusedRoom, useGameState } from "@/hooks/useGameState";
 import { useRunTests } from "@/hooks/useRunTests";
+import { useGameProctoring } from "@/hooks/useGameProctoring";
 import { api, ApiError } from "@/lib/api";
+import { resolveEditorCode, getStarterCode } from "@/lib/editorCode";
+import { handleRunShortcut } from "@/lib/runShortcut";
 import { useAuth } from "@/lib/auth";
 import type { GameState, RoomState, SupportedLanguage } from "@/types/api";
-
-function getStarterCode(room: RoomState | undefined, lang: SupportedLanguage): string {
-  if (!room) return "";
-  if (room.starter_codes && room.starter_codes[lang]) {
-    return room.starter_codes[lang]!;
-  }
-  return room.starter_code ?? "";
-}
 
 function getRoomLanguage(teamId: string, roomId: string): SupportedLanguage {
   try {
@@ -83,6 +79,12 @@ export function PlayPage() {
     );
   }, [gameState, activeRoomId]);
   const isRoomInteractive = activeRoom?.status === "open";
+  const isActiveGameplay = Boolean(
+    gameState && gameState.team.status === "racing" && gameState.event.starts_at &&
+    !gameState.event.paused_at && !gameState.team.escaped &&
+    (!gameState.event.deadline || Date.parse(gameState.server_time) < Date.parse(gameState.event.deadline)),
+  );
+  const proctoring = useGameProctoring(isActiveGameplay);
 
   useEffect(() => {
     if (!gameState || manuallySelectedRoomRef.current) return;
@@ -95,8 +97,9 @@ export function PlayPage() {
     if (suggested && (!selected || (selected.id !== suggested.id && (selected.status === "solved" || selected.status === "closed" || selected.status === "expired")))) {
       activeRoomIdRef.current = suggested.id;
       setActiveRoomId(suggested.id);
+      if (team) setActiveLanguage(getRoomLanguage(team.id, suggested.id));
     }
-  }, [gameState, activeRoomId]);
+  }, [gameState, activeRoomId, team]);
 
   const ensureRoomFocused = useCallback(async (state: typeof gameState, roomId: string) => {
     if (!token) return;
@@ -140,30 +143,30 @@ export function PlayPage() {
     };
   }, [token, queryClient, ensureRoomFocused]);
 
-  // Load editor drafts from localStorage on mount / team change
-  useEffect(() => {
-    if (!team) return;
-    try {
-      const storedCodes = localStorage.getItem(`etc.drafts.${team.id}`);
-      if (storedCodes) setEditorCodes(JSON.parse(storedCodes));
-
-    } catch {
-      // Ignore parse errors
-    }
-  }, [team]);
-
-  // Sync editor code with room starter code if not drafted yet
+  // Hydrate the active tuple from a non-empty saved draft or its starter template.
   useEffect(() => {
     if (!activeRoom) return;
     const key = `${activeRoom.id}:${activeLanguage}`;
     setEditorCodes((prev) => {
-      if (prev[key] !== undefined) return prev;
-      if (activeLanguage === "javascript" && prev[activeRoom.id] !== undefined) {
-        return { ...prev, [key]: prev[activeRoom.id] };
+      if (typeof prev[key] === "string" && prev[key].trim().length > 0) return prev;
+      let saved: unknown = prev[key];
+      let storedDrafts: Record<string, string> = {};
+      if (team) {
+        try {
+          const parsed: unknown = JSON.parse(localStorage.getItem(`etc.drafts.${team.id}`) ?? "{}");
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            storedDrafts = parsed as Record<string, string>;
+            if (typeof saved !== "string" || saved.trim().length === 0) saved = storedDrafts[key];
+          }
+        } catch { /* use starter below */ }
       }
-      return { ...prev, [key]: getStarterCode(activeRoom, activeLanguage) };
+      const next = { ...storedDrafts, ...prev, [key]: resolveEditorCode(activeRoom, activeLanguage, saved) };
+      if (team) {
+        try { localStorage.setItem(`etc.drafts.${team.id}`, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
+      }
+      return next;
     });
-  }, [activeRoom, activeLanguage]);
+  }, [activeRoom, activeLanguage, team]);
 
   useEffect(() => {
     if (team && activeRoom) {
@@ -248,13 +251,10 @@ export function PlayPage() {
 
   // Execute test run
   const handleRunCode = useCallback(async () => {
-    if (!activeRoom || !isRoomInteractive || runInFlightRef.current) return;
+    if (!activeRoom || !isRoomInteractive || proctoring.blocked || runInFlightRef.current) return;
     runInFlightRef.current = true;
     const draftKey = `${activeRoom.id}:${activeLanguage}`;
-    const code =
-      editorCodes[draftKey] ??
-      (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined) ??
-      getStarterCode(activeRoom, activeLanguage);
+    const code = editorCodes[draftKey] ?? resolveEditorCode(activeRoom, activeLanguage, undefined);
     try {
       const res = await run(activeRoom.id, code, activeLanguage);
       if (res?.state) {
@@ -274,24 +274,18 @@ export function PlayPage() {
     } finally {
       runInFlightRef.current = false;
     }
-  }, [activeRoom, activeLanguage, editorCodes, run, token, queryClient, isRoomInteractive, gameState]);
+  }, [activeRoom, activeLanguage, editorCodes, run, token, queryClient, isRoomInteractive, gameState, proctoring.blocked]);
 
   useEffect(() => {
     function onWindowKeyDown(event: KeyboardEvent) {
-      if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
-      const target = event.target;
-      if (!(target instanceof HTMLElement) || !target.closest(".cm-editor")) return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      if (!isRunning && !isRateLimited && isRoomInteractive) {
-        void handleRunCode();
-      }
+      handleRunShortcut(event, () => { void handleRunCode(); }, () =>
+        !runInFlightRef.current && !isRunning && !isRateLimited && isRoomInteractive && !proctoring.blocked,
+      );
     }
 
     window.addEventListener("keydown", onWindowKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", onWindowKeyDown, { capture: true });
-  }, [handleRunCode, isRunning, isRateLimited, isRoomInteractive]);
+  }, [handleRunCode, isRunning, isRateLimited, isRoomInteractive, proctoring.blocked]);
 
   // Request next hint
   const handleRequestHint = useCallback(async () => {
@@ -357,9 +351,10 @@ export function PlayPage() {
       const roomChanged = roomId !== activeRoomIdRef.current;
       activeRoomIdRef.current = roomId;
       setActiveRoomId(roomId);
+      if (team) setActiveLanguage(getRoomLanguage(team.id, roomId));
       if (roomChanged) clearResult();
     },
-    [clearResult, gameState],
+    [clearResult, gameState, team],
   );
 
   const handleEnterNextRoom = useCallback(async (fromRoomId?: string) => {
@@ -374,6 +369,7 @@ export function PlayPage() {
     manuallySelectedRoomRef.current = false;
     activeRoomIdRef.current = nextRoom.id;
     setActiveRoomId(nextRoom.id);
+    if (team) setActiveLanguage(getRoomLanguage(team.id, nextRoom.id));
     clearResult();
     setActionError("");
     setCelebration(null);
@@ -390,7 +386,7 @@ export function PlayPage() {
     } finally {
       setIsOpeningRoom(false);
     }
-  }, [token, activeRoom, gameState, clearResult, queryClient]);
+  }, [token, activeRoom, gameState, clearResult, queryClient, team]);
 
   // Loading state
   if (isLoading) {
@@ -475,14 +471,21 @@ export function PlayPage() {
   }
 
   const draftKey = activeRoom ? `${activeRoom.id}:${activeLanguage}` : "";
-  const currentCode =
-    (activeRoom && (editorCodes[draftKey] ?? (activeLanguage === "javascript" ? editorCodes[activeRoom.id] : undefined))) ??
-    getStarterCode(activeRoom, activeLanguage);
+  const currentCode = editorCodes[draftKey] ?? resolveEditorCode(activeRoom, activeLanguage, undefined);
   const currentHints = activeRoom?.hints_by_language?.[activeLanguage] ?? activeRoom?.hints ?? [];
   const nextRoom = activeRoom && gameState.rooms.find((room) => room.number === activeRoom.number + 1);
   const nextRoomAvailable = Boolean(nextRoom && !nextRoom.locked);
   return (
     <div className="relative isolate min-h-screen">
+      <ProctoringNotice
+        blocked={proctoring.blocked}
+        violations={proctoring.violations}
+        warningVisible={proctoring.warningVisible}
+        fullscreenError={proctoring.fullscreenError}
+        isRequesting={proctoring.isRequesting}
+        onEnterFullscreen={proctoring.enterFullscreen}
+        onDismissWarning={proctoring.dismissWarning}
+      />
       <div aria-hidden="true" className="vault-dot-grid pointer-events-none fixed inset-0 z-0 opacity-80" />
       <GameHeader gameState={gameState} activeRoomId={activeRoom?.id ?? activeRoomId} onSelectRoom={handleSelectRoom} />
       <div className="relative z-10 mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-[1560px] flex-col gap-4 px-4 py-4 sm:px-6 lg:gap-5 lg:py-5">
@@ -517,7 +520,7 @@ export function PlayPage() {
                 value={currentCode}
                 onChange={handleCodeChange}
                 onRun={handleRunCode}
-                readOnly={!isRoomInteractive}
+                readOnly={!isRoomInteractive || proctoring.blocked}
                 height="calc(100vh - 350px)"
                 className="min-h-[400px] [&_.cm-editor]:min-h-[400px]"
                 language={activeLanguage}
@@ -534,7 +537,7 @@ export function PlayPage() {
                 hintsUsed={activeRoom.hints_used}
                 isTakingHint={isTakingHint}
                 onResetStarter={handleResetStarter}
-                disabled={!isRoomInteractive}
+                disabled={!isRoomInteractive || proctoring.blocked}
                 error={runError}
               />
               <TestResults result={result} roomId={activeRoom.id} responseError={responseError} className="min-w-0" />
