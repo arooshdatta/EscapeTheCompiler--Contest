@@ -57,10 +57,12 @@ During an active game, the `/play` route requires browser fullscreen. A fullscre
 
 <!-- TODO: Add screenshot here -->
 ![Final escape lock and leaderboard (TODO screenshot)](docs/screenshots/final-lock-leaderboard.png)
+
 *The final lock accepts the five revealed codes; the public leaderboard tracks team progress.*
 
 <!-- TODO: Add screenshot here -->
 ![Organizer admin panel (TODO screenshot)](docs/screenshots/organizer-admin.png)
+
 *The organizer panel provides event controls, team management, and submission review.*
 
 ### Performance and reliability
