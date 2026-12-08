@@ -11,9 +11,13 @@ A team coding race built around five timed algorithm vaults. Solve each room in 
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com/)
 [![Railway](https://img.shields.io/badge/Backend-Railway-0B0D0E?style=flat-square&logo=railway&logoColor=white)](https://railway.com/)
 
-<!-- TODO: Add screenshot here -->
-![Landing and hero screen — TODO screenshot](docs/screenshots/landing-hero.png)
+| **Landing / Hero Screen** |
+|:---:|
+| ![Landing and hero screen](docs/screenshots/landing-hero.png) |
+
 *Landing page and event entry.*
+
+
 
 ## Core Features
 
@@ -31,9 +35,13 @@ Each room has starter templates and hidden tests for Python, JavaScript, C++, an
 
 The display names and API IDs are not identical for Signal, Greedy, and Stack; the IDs above are the ones used by the current API.
 
-<!-- TODO: Add screenshot here -->
-![Active vault chamber — split layout with code editor, hints, and run output (TODO screenshot)](docs/screenshots/active-vault-chamber.png)
+| **Active Vault Chamber** |
+|:---:|
+| ![Active vault chamber with code editor, hints, and run output](docs/screenshots/active-vault-chamber.png) |
+
 *The active chamber combines the room prompt, language-aware editor, hints, and test feedback.*
+
+
 
 ### Team-specific vault codes
 
@@ -43,9 +51,13 @@ On a successful solve, the API reveals that team’s deterministic, 8-character 
 
 During an active game, the `/play` route requires browser fullscreen. A fullscreen exit or hidden tab is recorded through `fullscreenchange` and `visibilitychange`; the editor and run controls stay blocked until fullscreen is restored. Login, landing, leaderboard, and organizer pages do not use this gate.
 
-<!-- TODO: Add screenshot here -->
-![Fullscreen and tab-switch proctoring overlay (TODO screenshot)](docs/screenshots/proctoring-overlay.png)
+| **Fullscreen Lock and Tab-Switch Warning** |
+|:---:|
+| ![Fullscreen lock and tab-switch warning overlay](docs/screenshots/proctoring-overlay.png) |
+
 *The play-only overlay explains how to restore fullscreen and shows recorded violations.*
+
+
 
 ### Player and organizer experience
 
@@ -55,13 +67,17 @@ During an active game, the `/play` route requires browser fullscreen. A fullscre
 - Responsive room navigation, timer, hints, score, and run controls support smaller screens.
 - Organizers can manage the event, teams, and recent submissions from the standalone `/admin` page.
 
-<!-- TODO: Add screenshot here -->
-![Final escape lock and leaderboard (TODO screenshot)](docs/screenshots/final-lock-leaderboard.png)
+| **Final Escape Lock and Leaderboard** |
+|:---:|
+| ![Final escape lock and leaderboard](docs/screenshots/final-lock-leaderboard.png) |
 
 *The final lock accepts the five revealed codes; the public leaderboard tracks team progress.*
 
-<!-- TODO: Add screenshot here -->
-![Organizer admin panel (TODO screenshot)](docs/screenshots/organizer-admin.png)
+
+
+| **Organizer Admin Panel** |
+|:---:|
+| ![Organizer admin panel](docs/screenshots/organizer-admin.png) |
 
 *The organizer panel provides event controls, team management, and submission review.*
 
@@ -273,4 +289,4 @@ Add any local or preview frontend origins only when they should be allowed to ca
 
 ---
 
-Brought to you with algorithms and a countdown.
+<p align="center">Made with ❤️ and creativity by <strong>Aroosh Datta</strong></p>
